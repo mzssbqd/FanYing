@@ -1,0 +1,23 @@
+name: Publish FanYing release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the tagged source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          flags=()
+          if [[ "$TAG" == *-rc.* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "番映 FanYing $TAG" --generate-notes "${flags[@]}" \
+            --notes "下载下方 Source code 压缩包，解压后按 [快速开始](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md#快速开始) 运行。已有站点请先备份资料，再按 [部署说明](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/deployment.md) 更新。"
