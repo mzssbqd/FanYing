@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+.wrangler/
+.sites-runtime/
+dist/
+.env
+.env.*
+!.env.example
+.local/
+*.tsbuildinfo
+*.pem
+*.key
+*.p12
+*.crt

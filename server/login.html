@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fcfbf5" />
+    <link rel="icon" href="data:," />
+    <title>登录 · 番映</title>
+    <style>
+      * { box-sizing: border-box }
+      :root {
+        color-scheme: light;
+        --ink: #1a191d;
+        --red: #d93225;
+        --paper: #fcfbf5;
+        --muted: #626165;
+        --field: #fff;
+        font: 100%/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        -webkit-text-size-adjust: 100%;
+      }
+      body, h1, p { margin: 0 }
+      main { min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: 54fr 46fr }
+      .art { position: relative; border-right: 3px solid var(--ink); background: #129fc1; overflow: hidden }
+      .art img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 31% 48% }
+      .page {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        place-items: center;
+        padding: max(40px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-right))
+          max(40px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
+      }
+      .page::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        opacity: .2;
+        background: radial-gradient(var(--muted) 1px, transparent 1.3px) 0 0 / 6px 6px;
+        mask-image: radial-gradient(ellipse 62% 40% at right top, black, transparent 82%),
+                    radial-gradient(ellipse 55% 30% at left bottom, black, transparent 86%);
+      }
+      form { width: min(100%, 390px); min-width: 0 }
+      .brand { display: flex; align-items: center; gap: 9px; font: 850 29px/1 "Avenir Next", system-ui, sans-serif; letter-spacing: -.06em }
+      .brand svg { width: 44px; transform: rotate(-6deg) }
+      .brand span { transform: skewX(-6deg); position: relative }
+      .brand span::after {
+        content: ""; position: absolute; inset: auto 0 -4px 18%; height: 4px;
+        background: var(--red); clip-path: polygon(3% 36%,100% 0,97% 45%,99% 76%,0 100%);
+      }
+      h1 { font-size: clamp(2.25rem, 3.4vw, 3.25rem); letter-spacing: -.04em; line-height: 1.2; margin: clamp(40px, 6svh, 72px) 0 12px; font-weight: 900 }
+      h1 svg { width: .74em; margin: 0 0 .48em .09em; fill: var(--red) }
+      .intro { color: var(--muted); margin-bottom: 34px }
+      label { display: block; margin: 22px 0 8px; font-size: .95rem; font-weight: 650 }
+      .field { position: relative; display: flex; align-items: center }
+      .field svg, button svg {
+        fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+        width: 22px; height: 22px; pointer-events: none;
+      }
+      .field > svg { position: absolute; left: 16px; color: var(--muted) }
+      input, button { font: inherit; color: inherit; border: 0; border-radius: 9px }
+      input {
+        width: 100%;
+        min-width: 0;
+        padding: 14px 12px 14px 49px;
+        background: var(--field);
+        border: 2px solid var(--ink);
+      }
+      #password { padding-right: 54px }
+      input::placeholder { color: var(--muted); opacity: .8 }
+      input:focus, button:focus-visible { outline: 3px solid #1386af; outline-offset: 3px }
+      button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+      #reveal {
+        position: absolute; right: 4px; width: 46px; height: 46px; padding: 0;
+        background: transparent; color: var(--muted);
+      }
+      #reveal svg { vertical-align: middle }
+      #reveal[aria-pressed="false"] path:last-child { display: none }
+      #reveal:hover { color: var(--ink) }
+      input::-ms-reveal { display: none }
+      [role=alert] { color: #b12618; font-size: .92rem; font-weight: 600; margin-top: 14px }
+      [role=alert]:empty { display: none }
+      button[type=submit] {
+        display: flex; align-items: center; justify-content: center; gap: 12px;
+        margin-top: 34px; width: calc(100% - 4px); min-height: 57px;
+        color: #fff; background: var(--red); font-size: 1.125rem; font-weight: 750;
+        border: 2px solid #19181b; box-shadow: 4px 4px #19181b;
+        transition: transform .13s, box-shadow .13s, background .13s;
+      }
+      button[type=submit] svg { stroke-width: 2.3 }
+      button[type=submit]:hover { background: #bc251b }
+      button[type=submit]:active { transform: translate(3px, 3px); box-shadow: 1px 1px #19181b }
+      button:disabled { cursor: progress }
+      @media (max-width: 950px) { main { grid-template-columns: 46fr 54fr } .art img { object-position: 20% 48% } }
+      @media (max-width: 740px) {
+        main { grid-template-columns: 100%; grid-template-rows: clamp(132px, 31svh, 380px) 1fr }
+        .art { border: 0; border-bottom: 3px solid var(--ink) }
+        .art img { object-position: 38% 53% }
+        .page {
+          padding: 28px max(26px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom))
+            max(26px, env(safe-area-inset-left));
+        }
+        .brand { font-size: 24px; gap: 7px }
+        .brand svg { width: 36px }
+        h1 { margin: 24px 0 7px; font-size: 2.1rem }
+        .intro { font-size: .95rem; margin-bottom: 24px }
+        label { margin: 17px 0 6px }
+        input { padding-block: 12px }
+        button[type=submit] { margin-top: 26px; min-height: 53px }
+      }
+      @media (max-height: 720px) {
+        .page { padding-block: 24px max(28px, env(safe-area-inset-bottom)) }
+        h1 { margin-top: 20px; font-size: 2rem }
+        .intro { margin-bottom: 18px }
+        label { margin-top: 15px }
+        button[type=submit] { margin-top: 24px }
+      }
+      @media (max-width: 740px) and (max-height: 720px) {
+        main { grid-template-rows: clamp(88px, 19svh, 145px) 1fr }
+      }
+      @media (orientation: landscape) and (max-height: 500px) {
+        main { grid-template-columns: 38fr 62fr; grid-template-rows: auto }
+        .art { border: 0; border-right: 3px solid var(--ink) }
+        h1 { font-size: 1.7rem; margin: 14px 0 0 }
+        .intro { display: none }
+        .brand { font-size: 22px }
+        .brand svg { width: 33px }
+        .page { padding-block: 12px max(16px, env(safe-area-inset-bottom)) }
+        input { padding-block: 10px }
+        label { margin: 10px 0 5px }
+        button[type=submit] { margin-top: 18px; min-height: 48px }
+      }
+      @media (prefers-reduced-motion: reduce) { button[type=submit] { transition: none } }
+      @media (prefers-color-scheme: dark) {
+        :root { color-scheme: dark; --paper: #1b1a20; --ink: #fff9ed; --field: #29282f; --muted: #c6c2c0 }
+        [role=alert] { color: #ff9e93 }
+        .brand svg { background: #fff9ed; border-radius: 9px }
+        button[type=submit] { border-color: #fff9ed; box-shadow: 4px 4px #fff9ed }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="art"><img src="/login/coast.webp" fetchpriority="high" alt="" /></div>
+      <section class="page" aria-labelledby="welcome">
+        <form action="/login" method="post" autocomplete="on">
+          <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 48" fill="none">
+  <path d="M5 22 8 5q.6-3 3.3-1.6L22 10h8l10-7q3-1.6 3.6 1.5L47 21" fill="#19181b" stroke="#19181b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m10 12 .9-5.5 7 5.5M35 12l6-5.5 1.2 6" fill="#fa4536"/>
+  <rect x="1.5" y="10" width="49" height="34" rx="9" fill="#19181b"/>
+  <rect x="5" y="13" width="42" height="26" rx="6" fill="#fffefa"/>
+  <path d="M15 22v4m22-4v4m-16 1q.6 3.4 5 3.4t5-3.4" stroke="#19181b" stroke-linecap="round" stroke-width="3.2"/>
+  <path d="m10 30 1.5-2m2 3 1.5-2m22 1.5 1.5-2m2 3 1.5-2" stroke="#ed3c2e" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M21 41.4h10" stroke="#fa4536" stroke-width="2.5" stroke-linecap="round"/>
+</svg><span>番映</span></div>
+          <h1 id="welcome">欢迎回来<svg aria-hidden="true" viewBox="0 0 36 36"><path d="M2 21 6 1l6 2-7 19zm8 3L25 6l5 5-18 15zm5 5 19-4 1 6-20 1z"/></svg></h1>
+          <p class="intro">登录番映，继续追番。</p>
+          <label for="username">账号</label>
+          <div class="field">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
+            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+              autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="请输入账号" required />
+          </div>
+          <label for="password">密码</label>
+          <div class="field">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password"
+              autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="请输入密码" required />
+            <button type="button" id="reveal" hidden aria-label="显示密码" aria-pressed="false" aria-controls="password">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <p role="alert"><!--error--></p>
+          <button type="submit"><span>登录</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </form>
+      </section>
+    </main>
+    <script>
+      const form = document.forms[0]
+      const field = document.getElementById('password')
+      const reveal = document.getElementById('reveal')
+      const submit = form.querySelector('[type=submit]')
+      reveal.hidden = false
+      function visibility(show) {
+        field.type = show ? 'text' : 'password'
+        reveal.setAttribute('aria-pressed', String(show))
+        reveal.setAttribute('aria-label', show ? '隐藏密码' : '显示密码')
+      }
+      reveal.onclick = () => visibility(field.type === 'password')
+      form.onsubmit = () => {
+        visibility(false)
+        form.action = '/login' + location.hash
+        submit.disabled = true
+        submit.querySelector('span').textContent = '正在登录…'
+      }
+      addEventListener('pagehide', () => {
+        visibility(false)
+        field.value = ''
+      })
+      addEventListener('pageshow', () => {
+        submit.disabled = false
+        submit.querySelector('span').textContent = '登录'
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+#server-account {
+  display: none;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--bar) + 32px);
+  right: calc(max(0px, (100% - 1320px) / 2) + var(--gutter));
+}
+body:has(.settings) #server-account {
+  display: block;
+}
+@media (max-width: 760px) {
+  #server-account {
+    top: calc(env(safe-area-inset-top) + var(--bar) + 21px);
+  }
+}

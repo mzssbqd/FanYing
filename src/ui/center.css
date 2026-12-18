@@ -1,0 +1,331 @@
+.viewing-center {
+  max-width: calc(1140px + 2 * var(--gutter));
+}
+.center-dav {
+  min-height: 0;
+  max-width: 710px;
+  margin: 0 auto 32px;
+  padding: clamp(14px, 3vw, 28px);
+  border: 2px solid var(--frame);
+  border-radius: var(--radius-panel);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.center-dav [role='status']:not(:empty) {
+  color: var(--ink);
+  margin-top: 14px;
+}
+.center-stats {
+  display: flex;
+  border: 2px solid var(--frame);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-strong);
+  background: var(--raised);
+  overflow: hidden;
+}
+.center-stamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 18%;
+  background: var(--vermilion);
+  clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%);
+}
+.center-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  color: #19181b;
+  background: var(--screen);
+}
+.center-stamp img {
+  transform: translateX(-10%) rotate(-9deg);
+  width: 53%;
+  max-width: 95px;
+  filter: drop-shadow(3px 3px 0 #fffefa);
+}
+.center-stats dl {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+  padding: 30px 2% 30px 0;
+}
+.center-stats dl div + div {
+  border-left: 1px dashed var(--edge);
+}
+.center-stats dt {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.center-stats dd {
+  margin-top: 6px;
+  font-size: clamp(1.8rem, 3.5vw, 3rem);
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.center-caption {
+  margin-block: 18px 34px;
+}
+.center-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 90px);
+}
+.center-columns .heading {
+  margin: 0 0 12px;
+}
+.center-columns h2 {
+  font-size: 1.28rem;
+}
+.center-columns h2 svg {
+  color: var(--accent-text);
+}
+.center-record,
+.center-tools a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 630;
+  padding: 14px 4px;
+}
+.center-record:hover,
+.center-tools a:hover {
+  background: var(--surface);
+  color: var(--accent-text);
+}
+.center-tools a svg:last-child {
+  margin-left: auto;
+  color: var(--sub);
+}
+.center-tools {
+  margin-bottom: 18px;
+}
+.center-art {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 84px;
+  background: var(--wash);
+  border: 1px solid var(--frame);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex: none;
+}
+.center-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.center-record > div {
+  flex: 1;
+  min-width: 0;
+}
+.center-record :is(h3, p) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.center-record p {
+  font-size: 0.9rem;
+  color: var(--sub);
+  font-weight: 400;
+  margin-top: 4px;
+}
+.center-record progress {
+  margin-top: 10px;
+}
+.center-empty {
+  background: var(--surface);
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  padding: 46px 12px;
+}
+@media (max-width: 760px) {
+  .center-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .center-stamp {
+    display: none;
+  }
+  .center-stats dl {
+    padding: 20px 0;
+  }
+  .center-stats dt {
+    font-size: 0.83rem;
+  }
+  .center-stats dd {
+    font-size: 1.6rem;
+  }
+  .center-caption {
+    margin-block: 15px 24px;
+  }
+  .center-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+  }
+  .center-tools a {
+    font-size: 0.94rem;
+    gap: 6px;
+    padding-inline: 0;
+  }
+  .center-empty {
+    padding: 22px 10px;
+  }
+}
+.center-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: -4px 0 24px;
+  gap: 12px 24px;
+  font-size: 15px;
+}
+.center-server > .row {
+  margin-right: auto;
+  gap: 8px;
+}
+.center-server > .row svg {
+  color: var(--accent-text);
+}
+.center-server > button {
+  min-height: 36px;
+  color: var(--ink);
+}
+.center-points {
+  flex-basis: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.center-points .row {
+  width: min(100%, 450px);
+  flex-wrap: wrap;
+}
+@media (max-width: 550px) {
+  .center-server {
+    gap: 4px 20px;
+  }
+  .center-server > .row {
+    flex-basis: 100%;
+  }
+}
+
+.personal-card,
+.profile-upload {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.personal-card {
+  margin-bottom: 26px;
+  padding: 22px 24px;
+  border: 2px solid var(--frame);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  background: var(--raised);
+}
+.personal-card > .profile-avatar,
+.profile-upload > .profile-avatar {
+  flex: none;
+  width: 78px;
+  height: 78px;
+}
+.personal-card > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.personal-card > div h2 {
+  font-weight: 850;
+  line-height: 1.25;
+}
+.personal-card > div p {
+  margin-top: 6px;
+  color: var(--sub);
+}
+.profile-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 22px;
+}
+.profile-editor fieldset > label {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+}
+.profile-editor input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 400;
+}
+.profile-editor .row {
+  justify-content: end;
+}
+.profile-upload label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.profile-upload label:focus-within {
+  outline: 2px solid var(--accent-text);
+}
+.profile-upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.profile-upload .hint {
+  margin: 4px 0 0;
+}
+.profile-presets {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.profile-presets button {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  width: min(48px, 10vw);
+  height: min(48px, 10vw);
+}
+.profile-presets [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--vermilion);
+}
+@media (max-width: 580px) {
+  .personal-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  .personal-card > button { grid-column: 1 / -1; }
+  .personal-card > .profile-avatar,
+  .profile-upload > .profile-avatar { width: 60px; height: 60px; }
+}

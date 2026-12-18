@@ -1,0 +1,66 @@
+services:
+  web:
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    user: "62087:62087"
+    read_only: true
+    working_dir: /app
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 224m
+    cpus: 0.8
+    pids_limit: 64
+    logging:
+      driver: local
+      options: {max-size: "3m", max-file: "2"}
+    environment:
+      NODE_ENV: production
+      KAZUMI_PUBLIC_ORIGIN: ${KAZUMI_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      KAZUMI_CATALOG: ${KAZUMI_CATALOG:-official}
+      DANDANAPI_APPID: ${DANDANAPI_APPID:-}
+      DANDANAPI_KEY: ${DANDANAPI_KEY:-}
+      KAZUMI_RUN_DIR: /run/kazumi
+      KAZUMI_PROFILE_DIR: /var/lib/kazumi/profiles
+      KAZUMI_PROFILE_RENAME: ${KAZUMI_PROFILE_RENAME:-}
+    volumes:
+      - type: bind
+        source: ${KAZUMI_RELEASE:?Set the server build path}
+        target: /app
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${KAZUMI_RUN_DIR:?Set the private socket directory}
+        target: /run/kazumi
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${KAZUMI_PROFILE_DIR:?Set the private persistent profile directory}
+        target: /var/lib/kazumi/profiles
+        bind: {create_host_path: false}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        for name in web login; do
+          if [ -S /run/kazumi/$$name.sock ]; then unlink /run/kazumi/$$name.sock; fi
+        done
+        exec node --max-old-space-size=128 server/login.ts
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const {host} = new URL(process.env.KAZUMI_PUBLIC_ORIGIN)
+          for (const [socket, path] of [['web', '/version.json'], ['login', '/login']]) {
+            const req = require('node:http').get({
+              socketPath: '/run/kazumi/' + socket + '.sock', path,
+              headers: {host, 'X-Forwarded-Proto': 'https'}
+            }, res => {res.resume(); if (res.statusCode !== 200) process.exitCode = 1})
+            req.on('error', () => { process.exitCode = 1 })
+          }
+      interval: 60s
+      timeout: 5s
+      start_period: 15s
+      start_interval: 3s
+      retries: 3

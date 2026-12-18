@@ -1,0 +1,39 @@
+{
+  "name": "fanying",
+  "private": true,
+  "type": "module",
+  "version": "0.2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node server/index.ts --watch",
+    "start": "node server/index.ts",
+    "lan": "node server/index.ts --lan",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "test": "node --test test/*.test.ts",
+    "test:browser": "node test/browser.mjs",
+    "build:server": "npm run check && node scripts/build-server.mjs",
+    "test:failover": "vite build --mode cloud --outDir .local/failover && node test/failover.browser.mjs",
+    "test:login": "node test/login-browser.mjs"
+  },
+  "dependencies": {
+    "hls.js": "^1.7.5",
+    "ipaddr.js": "^2.5.0",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "undici": "^7.30.5",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "playwright": "^1.66.0",
+    "typescript": "5.9",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "a001": {
+    "id": 464376,
+    "name": "負けヒロインが多すぎる！",
+    "cn": "败犬女主太多了！",
+    "date": "2024-07-13",
+    "cover": "e4/dc/464376_NsZRw.jpg",
+    "score": 8,
+    "kind": "TV",
+    "eps": 12,
+    "links": {
+      "netflix": "81566401",
+      "gamer": "136968",
+      "crunchyroll": "GJ0H7QGXE",
+      "prime": "B0D8K97GDF"
+    }
+  },
+  "a009": {
+    "id": 51,
+    "name": "CLANNAD -クラナド-",
+    "cn": "CLANNAD",
+    "date": "2007-10-04",
+    "cover": "28/38/51_6PN42.jpg",
+    "score": 8.4,
+    "kind": "TV",
+    "eps": 23,
+    "links": {
+      "bilibili": "1177",
+      "gamer": "549"
+    }
+  },
+  "a012": {
+    "id": 400602,
+    "name": "葬送のフリーレン",
+    "cn": "葬送的芙莉莲",
+    "date": "2023-09-29",
+    "cover": "13/c5/400602_ZI8Y9.jpg",
+    "score": 8.5,
+    "kind": "TV",
+    "eps": 36,
+    "links": {
+      "netflix": "81726714",
+      "gamer": "127137",
+      "bilibili": "21087073",
+      "disneyplus": "1rlaH8IM0pkQ",
+      "crunchyroll": "GG5H5XQX4",
+      "prime": "B0CJRFZ6JD"
+    }
+  },
+  "a033": {
+    "id": 27364,
+    "name": "氷菓",
+    "cn": "冰菓",
+    "date": "2012-04-22",
+    "cover": "cd/38/27364_1ZFmr.jpg",
+    "score": 8.1,
+    "kind": "TV",
+    "eps": 26,
+    "links": {
+      "bilibili": "3398",
+      "gamer": "53316"
+    }
+  },
+  "a166": {
+    "id": 298,
+    "name": "天空の城ラピュタ",
+    "cn": "天空之城",
+    "date": "1986-08-02",
+    "cover": "26/e3/298_WFVhX.jpg",
+    "score": 8.5,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "60027393"
+    }
+  },
+  "a167": {
+    "id": 899,
+    "name": "名探偵コナン",
+    "cn": "名侦探柯南",
+    "date": "1996-01-08",
+    "cover": "01/88/899_REwVW.jpg",
+    "score": 7.5,
+    "kind": "TV",
+    "eps": 1350,
+    "links": {
+      "netflix": "80090370",
+      "bilibili": "28228775",
+      "disneyplus": "6taKJzWEcINY",
+      "gamer": "16478",
+      "prime": "B0G3QR3KHY"
+    }
+  },
+  "a168": {
+    "id": 18692,
+    "name": "ドラえもん",
+    "cn": "哆啦A梦",
+    "date": "2005-04-15",
+    "cover": "b4/4f/18692_Gilpl.jpg",
+    "score": 8.5,
+    "kind": "TV",
+    "eps": 950,
+    "links": {
+      "bilibili": "28228115",
+      "gamer": "140603",
+      "prime": "B0DPSKJJFC"
+    }
+  },
+  "a169": {
+    "id": 24823,
+    "name": "クレヨンしんちゃん",
+    "cn": "蜡笔小新",
+    "date": "1992-04-13",
+    "cover": "65/b8/24823_0a06k.jpg",
+    "score": 8.1,
+    "kind": "TV",
+    "eps": 1490,
+    "links": {
+      "bilibili": "6260",
+      "prime": "B0CGZXMWLQ",
+      "gamer": "84263",
+      "netflix": "80152850"
+    }
+  },
+  "a170": {
+    "id": 3019,
+    "name": "ポケットモンスター",
+    "cn": "宝可梦",
+    "date": "1997-04-01",
+    "cover": "a7/4c/3019_FfZq3.jpg",
+    "kind": "TV",
+    "eps": 276,
+    "links": {
+      "bilibili": "5761"
+    }
+  },
+  "a171": {
+    "id": 3128,
+    "name": "デジモンアドベンチャー",
+    "cn": "数码宝贝大冒险",
+    "date": "1999-03-07",
+    "cover": "df/f8/3128_4QNAH.jpg",
+    "score": 8.3,
+    "kind": "TV",
+    "eps": 54,
+    "links": {}
+  },
+  "a172": {
+    "id": 1510,
+    "name": "美少女戦士セーラームーン",
+    "cn": "美少女战士",
+    "date": "1992-03-07",
+    "cover": "41/a6/1510_lo5O3.jpg",
+    "score": 7.3,
+    "kind": "TV",
+    "eps": 46,
+    "links": {}
+  },
+  "a173": {
+    "id": 1940,
+    "name": "カードキャプターさくら",
+    "cn": "魔卡少女樱",
+    "date": "1998-04-07",
+    "cover": "95/e6/1940_o9Lto.jpg",
+    "score": 8.2,
+    "kind": "TV",
+    "eps": 70,
+    "links": {
+      "bilibili": "3756",
+      "netflix": "70309056"
+    }
+  },
+  "a174": {
+    "id": 2784,
+    "name": "犬夜叉",
+    "cn": "犬夜叉",
+    "date": "2000-10-16",
+    "cover": "ae/ef/2784_DiZ0d.jpg",
+    "score": 7.7,
+    "kind": "TV",
+    "eps": 181,
+    "links": {
+      "bilibili": "28222083",
+      "gamer": "16603"
+    }
+  },
+  "a175": {
+    "id": 2789,
+    "name": "らんま1/2",
+    "cn": "乱马1/2",
+    "date": "1989-04-15",
+    "cover": "b1/9a/2789_4OsUj.jpg",
+    "score": 7.6,
+    "kind": "TV",
+    "eps": 18,
+    "links": {
+      "prime": "B0DNV96WMD"
+    }
+  },
+  "a161": {
+    "id": 311,
+    "name": "千と千尋の神隠し",
+    "cn": "千与千寻",
+    "date": "2001-07-20",
+    "cover": "9d/fc/311_GAg3x.jpg",
+    "score": 8.6,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "60023642"
+    }
+  },
+  "a162": {
+    "id": 312,
+    "name": "ハウルの動く城",
+    "cn": "哈尔的移动城堡",
+    "date": "2004-11-20",
+    "cover": "95/0a/312_LmAan.jpg",
+    "score": 7.8,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "70028883",
+      "bilibili": "28340776"
+    }
+  },
+  "a163": {
+    "id": 302,
+    "name": "となりのトトロ",
+    "cn": "龙猫",
+    "date": "1988-04-16",
+    "cover": "57/7b/302_VYbvw.jpg",
+    "score": 8.2,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "60032294"
+    }
+  },
+  "a164": {
+    "id": 305,
+    "name": "魔女の宅急便",
+    "cn": "魔女宅急便",
+    "date": "1989-07-29",
+    "cover": "49/6e/305_BuvwV.jpg",
+    "score": 7.8,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "60027106"
+    }
+  },
+  "a165": {
+    "id": 310,
+    "name": "もののけ姫",
+    "cn": "幽灵公主",
+    "date": "1997-07-12",
+    "cover": "06/eb/310_C0oq0.jpg",
+    "score": 8.3,
+    "kind": "剧场版",
+    "eps": 1,
+    "links": {
+      "netflix": "28630857"
+    }
+  }
+}

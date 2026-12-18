@@ -1,0 +1,33 @@
+# Import at top level, then "import kazumi_login" inside the existing HTTPS site.
+# The directory is shared ONLY with the private Kazumi process (mode 0700).
+http://:9083 {
+	bind unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/verify.sock|0622
+	route {
+		basic_auth {
+			import {$KAZUMI_ACCOUNTS:/config/kazumi/users.caddy}
+		}
+		respond 204
+	}
+}
+
+(kazumi_login) {
+	route {
+		@account path /login /login/coast.webp /logout
+		reverse_proxy @account unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/login.sock {
+			header_up -Authorization
+			header_up X-Kazumi-Client {remote_host}
+		}
+		forward_auth unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/login.sock {
+			uri /check
+			header_up X-Kazumi-Client {remote_host}
+		}
+		reverse_proxy /api/profile unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/login.sock {
+			header_up -Authorization
+		}
+		reverse_proxy unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/web.sock {
+			header_up -Authorization
+			header_up -Cookie
+			header_down Cache-Control "private, no-store"
+		}
+	}
+}
