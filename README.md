@@ -2,10 +2,45 @@
   <img src="public/icon-192.png" width="92" alt="番映图标">
   <h1>番映 FanYing</h1>
   <p>在浏览器里找番、整理番单、接着看上次没看完的一集。</p>
-  <a href="#快速开始">快速开始</a> · <a href="docs/deployment.md">自部署</a> · <a href="https://github.com/mzssbqd/FanYing/releases">下载源码</a> · <a href="docs/project-structure.md">开发导览</a>
+  <a href="#界面预览">界面预览</a> · <a href="#快速开始">快速开始</a> · <a href="docs/deployment.md">自部署</a> · <a href="https://github.com/mzssbqd/FanYing/releases">下载源码</a> · <a href="docs/project-structure.md">开发导览</a>
 </div>
 
 番映是一款可以在本机运行或自行部署的追番和播放工具。一个人用时，打开浏览器就能管理番单、播放本地文件。想在电脑和手机之间切换，可以部署到自己的 HTTPS 站点，登录同一个账号同步观看进度。
+
+## 界面预览
+
+### 电脑端
+
+在「发现」浏览精选作品，点击海报查看详情，或点爱心将作品加入喜欢。
+
+![番映电脑端发现页，展示精选轮播和片单](docs/screenshots/desktop-home.webp)
+
+播放时，把鼠标移到进度条上就能预览画面。右侧弹幕列表中的时间可以直接跳转到对应片段。
+
+![番映电脑端播放器，展示弹幕列表、高能进度条和画面预览](docs/screenshots/desktop-player.webp)
+
+### 手机端
+
+从左到右依次为放送时间表、作品详情和我的番单。点击图片可查看大图。
+
+<p align="center">
+  <a href="docs/screenshots/mobile-calendar.webp"><img src="docs/screenshots/mobile-calendar.webp" width="32%" alt="手机端按日期查看放送时间表"></a>
+  <a href="docs/screenshots/mobile-detail.webp"><img src="docs/screenshots/mobile-detail.webp" width="32%" alt="手机端查看作品评分、简介和剧集"></a>
+  <a href="docs/screenshots/mobile-shelf.webp"><img src="docs/screenshots/mobile-shelf.webp" width="32%" alt="手机端按追番状态和分类筛选番单"></a>
+</p>
+
+<details>
+<summary>查看手机端首页、倍速调节和播放手势设置</summary>
+
+<p align="center">
+  <a href="docs/screenshots/mobile-home.webp"><img src="docs/screenshots/mobile-home.webp" width="32%" alt="手机端首页与底部导航"></a>
+  <a href="docs/screenshots/mobile-speed.webp"><img src="docs/screenshots/mobile-speed.webp" width="32%" alt="手机播放器的倍速滑块与弹幕列表"></a>
+  <a href="docs/screenshots/mobile-settings.webp"><img src="docs/screenshots/mobile-settings.webp" width="32%" alt="播放与手势设置中的超分辨率、进度条预览和自动连播"></a>
+</p>
+
+</details>
+
+截图来自番映 v0.2.0，手机界面使用 Chrome 的移动视口截取。播放画面使用项目插画制作的本地样片和示例弹幕。
 
 ## 从找番到续播
 
