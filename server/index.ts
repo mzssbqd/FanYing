@@ -14,7 +14,13 @@ import { documentRequest, webdav, outgoing } from './network.ts'
 import { publicDanmaku, publicSources } from './danmaku.ts'
 import { createSession, relay } from './media.ts'
 import { siteOrigin, checkSiteRequest, publicCatalog } from './hosting.ts'
+import { dailyCatalog } from './daily.ts'
+import { dayMs, dayNumber } from '../src/data/daily.ts'
+import { gateAsk, enabled } from './ask-api.ts'
 
+const daily = dailyCatalog()
+const artKeys = { TMDB_READ_TOKEN: process.env.TMDB_READ_TOKEN, FANART_API_KEY: process.env.FANART_API_KEY }
+const localAsk = gateAsk()
 const proxy = localProxy(process.env.KAZUMI_HTTP_PROXY)
 const dispatcher = proxy ? new ProxyAgent(proxy) : undefined
 const danmaku = { DANDANAPI_APPID: process.env.DANDANAPI_APPID, DANDANAPI_KEY: process.env.DANDANAPI_KEY }
@@ -85,7 +91,7 @@ async function bytes(req: IncomingMessage, limit: number) {
   }
   return Buffer.concat(buf)
 }
-async function api(req: IncomingMessage, action: string, cloud: boolean) {
+async function api(req: IncomingMessage, action: string, cloud: boolean, paired: boolean) {
   if (cloud && ['cast', 'resolve', 'proxy-test'].includes(action))
     throw new ServiceError('云端未启用此接口', 404)
   if (action === 'trace') {
@@ -111,6 +117,8 @@ async function api(req: IncomingMessage, action: string, cloud: boolean) {
   if (cloud && action === 'danmaku' && (!signedDanmaku || p.aggregate || (p.source && p.source !== 'DanDanPlay')))
     return publicDanmaku(p)
   switch (action) {
+    case 'daily':
+      return daily(artKeys, cloud ? publicCatalog : useProxy ? withProxy : remote)
     case 'profile':
       throw new ServiceError('资料仅通过登录服务访问', 403)
     case 'document':
@@ -131,6 +139,7 @@ async function api(req: IncomingMessage, action: string, cloud: boolean) {
     }
     case 'capabilities':
       return {
+        ai: enabled && !paired,
         proxy: !cloud && !!dispatcher,
         danmaku: cloud || signedDanmaku,
         danmakuProviders: cloud ? [...publicSources, ...(signedDanmaku ? ['DanDanPlay'] : [])] : undefined,
@@ -178,7 +187,11 @@ async function handle(
       ((origin || req.headers.origin) && req.headers.origin !== expected)
     )
       throw new ServiceError('仅接受本站请求', 403)
-    return respond(res, await api(req, path.slice(5), !!origin))
+    if (path === '/api/ask') {
+      if (origin || pairing) throw new ServiceError('请通过登录服务检索', 403)
+      return localAsk(req, res, expected, 'local')
+    }
+    return respond(res, await api(req, path.slice(5), !!origin, !!pairing))
   }
   if (!['GET', 'HEAD'].includes(req.method || '')) throw new ServiceError('不支持的操作', 405)
   if (path.startsWith('/media/')) return relay(req, res, path)
@@ -217,6 +230,16 @@ export function makeServer(config?: { tls: ServerOptions; pairing: Pairing } | {
         ? lan.pairing.paired(req) && req.headers.origin === lan.pairing.origin
         : validHost(req.headers.host) && req.headers.origin === 'http://' + req.headers.host,
     )
+  if (origin && process.env.KAZUMI_PUBLIC_ORIGIN) {
+    let timer: NodeJS.Timeout
+    const prepare = () => {
+      const day = dayNumber()
+      daily(artKeys, publicCatalog, day).catch(() => console.warn('每日精选 · 使用备用片单'))
+      timer = setTimeout(prepare, (day + 1) * dayMs - 8 * 3600000 - Date.now() + 100).unref()
+    }
+    server.once('listening', prepare)
+    server.once('close', () => clearTimeout(timer))
+  }
   return server
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

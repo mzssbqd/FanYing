@@ -32,12 +32,15 @@ const { hash } = JSON.parse(readFileSync(resolve(root, 'dist/version.json'), 'ut
 writeFileSync(html, readFileSync(html, 'utf8').replace('<head>', '<head>\n    <meta name="fanying-build" content="' + hash + '" />'))
 const sources = [
   'index',
+  'ask-api',
+  'ask-keys',
   'hosting',
   'ingress',
   'login',
   'profiles',
   'profile-api',
   'metadata',
+  'daily',
   'bilibili',
   'danmaku',
   'iqiyi',
@@ -59,6 +62,8 @@ for (const path of [
   'server/coast.webp',
   'src/data/party.ts',
   'src/data/model.ts',
+  'src/data/daily.ts',
+  'src/data/backgrounds.json',
   'src/data/personal.ts',
   'src/data/sync.ts',
   'src/data/catalog.ts',
@@ -92,4 +97,12 @@ writeFileSync(
     2,
   ) + '\n',
 )
+// Only this self-contained bundle is mounted into the optional AI container.
+await build({
+  configFile: false, publicDir: false, ssr: { noExternal: true },
+  build: {
+    ssr: 'server/ask/service.ts', outDir: resolve(root, 'ai'), target: 'node24',
+    rolldownOptions: { output: { entryFileNames: 'service.mjs' } },
+  },
+})
 console.log('Server build: ' + root)

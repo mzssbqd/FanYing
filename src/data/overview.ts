@@ -1,3 +1,4 @@
+import { mainEpisodeIndex } from '../player/episode.ts'
 import type { Watch } from './model.ts'
 import type { Snapshot } from './sync.ts'
 
@@ -11,8 +12,9 @@ export function overview(library: Snapshot) {
     if (!previous || previous.at < watch.at) latest.set(id, watch)
 
     // Count each episode once across sources, keeping specials separate from the main series.
-    const { special, episode } = watch.entry
-    episodes.add([id, special?.kind ?? 0, special?.index ?? episode].join(':'))
+    const { special, episode, label } = watch.entry
+    const index = id > 0 ? mainEpisodeIndex(watch.entry) : episode
+    episodes.add([id, special?.kind ?? 0, special?.index ?? index ?? label].join(':'))
   }
   const items = Object.values(library.items)
   const viewed = new Set(latest.keys())

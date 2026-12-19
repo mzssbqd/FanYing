@@ -76,6 +76,7 @@ export function usePlayback(video: VideoRef, media: Playback | undefined, next: 
   const prefs = usePrefs()
   const [paused, pause] = useState(true),
     [busy, wait] = useState(false)
+  const [rate, setRate] = useState(prefs.speed)
   const [time, tick] = useState(0),
     [length, duration] = useState(0),
     [buffer, setBuffer] = useState(0)
@@ -95,9 +96,13 @@ export function usePlayback(video: VideoRef, media: Playback | undefined, next: 
     if (!v) return
     v.muted = prefs.muted
     v.volume = prefs.volume
+  }, [prefs.volume, prefs.muted, video, media])
+  useEffect(() => {
+    const v = video.current
+    if (!v) return
     v.defaultPlaybackRate = prefs.speed
     if (v.playbackRate !== prefs.speed) v.playbackRate = prefs.speed
-  }, [prefs.volume, prefs.muted, prefs.speed, video, media])
+  }, [prefs.speed, video, media])
   useEffect(() => {
     const v = video.current
     tick(0)
@@ -217,6 +222,8 @@ export function usePlayback(video: VideoRef, media: Playback | undefined, next: 
     })
     v.addEventListener('resize', setSize, { signal: ac.signal })
     v.textTracks.addEventListener('addtrack', listText, { signal: ac.signal })
+    setRate(v.playbackRate)
+    on('ratechange', () => setRate(v.playbackRate))
     on('durationchange', () => duration(Number.isFinite(v.duration) ? v.duration : 0))
     on('canplay', () => wait(false))
     on('loadeddata', () => wait(false))
@@ -262,6 +269,8 @@ export function usePlayback(video: VideoRef, media: Playback | undefined, next: 
     })
     on('ended', finish)
     on('seeking', () => {
+      // A paused seek (including Home before the first play) can precede a line failure.
+      if (ready && Number.isFinite(v.currentTime)) position = v.currentTime
       tick(v.currentTime)
       if (v.paused) return
       disarm()
@@ -454,6 +463,7 @@ export function usePlayback(video: VideoRef, media: Playback | undefined, next: 
   }
   return {
     paused,
+    rate,
     busy,
     time,
     length,

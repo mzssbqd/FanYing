@@ -15,13 +15,13 @@ import {
   Search,
   Settings2,
 } from 'lucide-react'
-import { type Show, watchKey } from '../data/model.ts'
+import type { Show } from '../data/model.ts'
 import { usePrefs, useLibrary, useRules, notify, updatePrefs } from '../data/store.ts'
 import { message } from '../data/request.ts'
 import { type Match, type Rule } from '../rules/engine.ts'
 import { runSearch } from '../rules/extract.ts'
 import { Providers } from '../ui/detail.tsx'
-import { fromLinks, fromFiles, entryAt, type Channel, type Pick } from './source.ts'
+import { fromLinks, fromFiles, entryAt, previousWatch, type Channel, type Pick } from './source.ts'
 import { exactTitleFirst, sourceQuery, type SourceResults } from './failover.ts'
 import { Modal, Empty } from '../ui/shared.tsx'
 
@@ -175,7 +175,7 @@ export function Sources({
     <>
       <div className="row space source-head">
         <h3>{enabled.length ? '匹配视频源' : '选择播放方式'}</h3>
-        <a href="#/settings?tab=rules&from=play" className="muted">
+        <a href="#/settings?tab=rules" className="muted">
           <Settings2 size={16} />
           管理
         </a>
@@ -248,7 +248,7 @@ export function Sources({
             })}
         </>
       ) : (
-        <a className="add-rule row" href="#/settings?tab=rules&from=play">
+        <a className="add-rule row" href="#/settings?tab=rules">
           <Puzzle />
           <span>
             安装视频源<small>从规则仓库选择或导入自己的规则</small>
@@ -325,8 +325,8 @@ export function EpisodeList({ pick, choose, show }: { pick: Pick; choose: (p: Pi
         >
           {rows.map(({ item, i }) => {
             const target = { ...pick, road: line, episode: i, time: undefined }
-            const previous = lib.history[watchKey(show.id, entryAt(target))]
-            const watched = !prefs.privateMode && previous && !previous.deleted
+            const previous = previousWatch(show, entryAt(target), lib)
+            const watched = !prefs.privateMode && previous
             const selected = episode === i && line === road
             if (prefs.hideWatched && watched && previous.complete && !selected) return null
             return (

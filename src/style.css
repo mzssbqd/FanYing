@@ -20,17 +20,16 @@
   --frame: var(--ink);
   --stamp: #19181b;
   --accent: #ce3027;
-  --accent-text: #b0231c;
-  --vermilion: #ef4135;
-  --accent-soft: #ffece5;
-  --hover: #b1251e;
-  --heart: #d32a34;
+  --accent-day: color-mix(in srgb, var(--accent), black 16%);
+  --accent-night: color-mix(in srgb, var(--accent), white 54%);
+  --accent-text: var(--accent-day);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--raised));
+  --hover: color-mix(in srgb, var(--accent) 89%, #19181b);
   --danger: #af2329;
   --gold: #956008;
-  --slider-color: #ffd45d;
-  --slider-fill: repeating-linear-gradient(115deg, var(--slider-color) 0 6px,
-    color-mix(in srgb, var(--slider-color), white 42%) 6px 9px);
-  --focus: #147191;
+  --slider-fill: repeating-linear-gradient(115deg, var(--accent) 0 6px,
+    color-mix(in srgb, var(--accent), white 42%) 6px 9px);
+  --focus: var(--accent-text);
   --radius-sm: 8px;
   --radius-control: 11px;
   --radius-panel: 16px;
@@ -78,24 +77,51 @@
   --surface: #2e2e33;
   --frame: #dfdbd2;
   --stamp: #050506;
-  --accent-text: #ff9288;
-  --accent-soft: #482b2c;
-  --heart: #ff8781;
+  --accent-text: var(--accent-night);
+  --accent-soft: color-mix(in srgb, var(--accent) 19%, var(--raised));
   --danger: #ff9997;
   --gold: #ffcc57;
-  --focus: #65d9ff;
 }
 
 :root.black[data-theme='dark'] {
   --bg: #000;
   --raised: #111;
 }
-:root.custom-color {
-  --vermilion: var(--accent);
-  --slider-color: var(--accent);
-  --primary-text: #19181b;
-  --accent-text: color-mix(in srgb, var(--accent), var(--ink) 52%);
-  --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--raised));
+:root.pale-accent {
+  --accent-day: color-mix(in srgb, var(--accent), black 49%);
+  --accent-night: color-mix(in srgb, var(--accent), white 18%);
+}
+:root:is([data-appearance='soft'], [data-appearance='minimal']) {
+  --frame: var(--line);
+  --serif: system-ui, sans-serif;
+  --screen: none;
+  --slider-fill: linear-gradient(var(--accent), var(--accent));
+  --spring: ease-out;
+}
+:root[data-appearance='soft'] {
+  --radius-sm: 14px;
+  --radius-control: 20px;
+  --radius-panel: 28px;
+  --shadow: 0 3px 12px #0002;
+  --shadow-strong: 0 12px 44px #0003;
+}
+:root[data-appearance='minimal'] {
+  --radius-sm: 2px;
+  --radius-control: 3px;
+  --radius-panel: 4px;
+  --shadow: none;
+  --shadow-strong: none;
+}
+:root:not([data-appearance='comic']) :is(.btn.primary, .tool-open, dialog, .art, .thumb, .spotlight) {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+:root:not([data-appearance='comic']) :is(.wordmark span, .watch-brand, .speed-panel strong) {
+  transform: none;
+}
+:root:not([data-appearance='comic']) :is(h1, .wordmark span, .watch-brand, .dialog-head h2)::after,
+:root:not([data-appearance='comic']) .lead h1 a::before {
+  display: none;
 }
 * {
   box-sizing: border-box;
@@ -306,6 +332,24 @@ button.subtle,
   width: 22px;
   height: 22px;
 }
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.page-heading .back {
+  margin-left: -9px;
+}
+.icon.back svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.4;
+}
+.icon.back:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 .icon:hover {
   background: var(--wash);
 }
@@ -355,7 +399,7 @@ button.subtle,
   }
   .primary:hover,
   .tools .tool-open:hover {
-    background: color-mix(in srgb, var(--accent) 85%, #19181b);
+    background: var(--hover);
   }
 }
 :is(.btn:not(.primary), .hero-save):active:not(:disabled) {
@@ -384,7 +428,7 @@ button.subtle,
   z-index: -1;
   inset: auto -2px 0 0;
   height: 0.21em;
-  background: var(--vermilion);
+  background: var(--accent);
   clip-path: polygon(3% 36%, 100% 0, 97% 45%, 99% 76%, 0 100%);
 }
 .footer {
@@ -427,7 +471,7 @@ button.subtle,
   width: max-content;
   max-width: 85vw;
   font-size: 15px;
-  box-shadow: 3px 3px 0 var(--vermilion);
+  box-shadow: 3px 3px 0 var(--accent);
   pointer-events: none;
 }
 dialog {
@@ -611,6 +655,7 @@ dialog > section {
   background: var(--accent);
 }
 .option input[type='checkbox']:checked::after {
+  background: var(--primary-text);
   transform: translateX(18px);
 }
 .confirm-actions {
@@ -668,8 +713,8 @@ dialog > section {
   background: var(--wash);
 }
 .range:focus-within output {
-  background: var(--slider-color);
-  color: #19181b;
+  background: var(--accent);
+  color: var(--primary-text);
 }
 .check-row {
   display: flex;
@@ -874,7 +919,7 @@ dialog > section {
   backdrop-filter: blur(16px);
   border-color: #ffffff26;
   --wash: #ffffff1f;
-  --accent-text: #ff968c;
+  --accent-text: var(--accent-night);
   --accent-soft: #ffffff12;
 }
 /* Native range inputs keep their keyboard and touch behavior in both menus and the player. */
@@ -884,7 +929,7 @@ dialog > section {
   --rail-base: var(--wash);
   --rail: var(--slider-fill) left / var(--pos) 100% no-repeat, var(--rail-base);
   --knob: 18px;
-  --knob-art: radial-gradient(circle, #19181b 0 2px, var(--slider-color) 2.5px 5px, #fffefa 5.5px);
+  --knob-art: radial-gradient(circle, #19181b 0 2px, var(--accent) 2.5px 5px, #fffefa 5.5px);
   --knob-shadow: 0 0 0 1.5px #19181b, 0 0 0 2.5px #fffefa, 1px 3px 0 1px #19181b;
   appearance: none;
   cursor: pointer;
@@ -956,15 +1001,15 @@ input[type='range']::-moz-range-thumb {
   color: #fffefa;
 }
 .speed-panel label svg {
-  color: var(--slider-color);
+  color: var(--accent-night);
 }
 .speed-panel strong {
   margin-left: auto;
   min-width: 54px;
   padding: 1px 9px;
   border-radius: 8px;
-  color: #17171b;
-  background: var(--slider-color);
+  color: var(--primary-text);
+  background: var(--accent);
   box-shadow: 2px 2px 0 #08080a;
   transform: skew(-9deg);
   font-size: 17px;
@@ -991,7 +1036,7 @@ input[type='range']::-moz-range-thumb {
   --rail-edge: var(--focus);
 }
 .speed-panel:has(input:focus-visible) {
-  outline: 2px solid var(--slider-color);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .speed-scale {
@@ -1017,7 +1062,7 @@ input[type='range']::-moz-range-thumb {
   background: currentColor;
 }
 .speed-scale [data-active=true] {
-  color: var(--slider-color);
+  color: var(--accent-night);
   font-weight: 800;
 }
 

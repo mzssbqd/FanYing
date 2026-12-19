@@ -4,11 +4,12 @@ import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:https'
-import { createServer } from 'node:net'
+import { createServer as createProxy } from 'node:http'
+import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { chromium } from 'playwright'
+import { chromium, devices, webkit } from 'playwright'
 
 const build = resolve(process.argv[2])
 const caddy = process.env.CADDY_BIN || 'caddy'
@@ -25,6 +26,9 @@ const env = {
   XDG_DATA_HOME: dir,
   KAZUMI_PUBLIC_ORIGIN: origin,
   KAZUMI_RUN_DIR: dir,
+  KAZUMI_AI: '1',
+  KAZUMI_AI_SECRET: 'ac'.repeat(32),
+  KAZUMI_AI_DIR: dir,
   KAZUMI_PROFILE_DIR: join(dir, 'profiles'),
   KAZUMI_GATE_DIR: dir,
   KAZUMI_ACCOUNTS: join(dir, 'fixture.caddy'),
@@ -61,6 +65,70 @@ async function http(path, status, headers = {}, body) {
   assert.equal(res.statusCode, status, path + ' returned ' + res.statusCode)
   assert.equal(res.headers['www-authenticate'], undefined)
   return res.headers
+}
+// WebKit has no Chromium host resolver rules. Tunnel only the fixture origin to local Caddy.
+async function mobileLogin() {
+  const proxy = createProxy((_, res) => res.writeHead(403).end())
+  proxy.on('connect', (req, client, head) => {
+    if (req.url !== host + ':443') return client.destroy()
+    const target = connect(port, '127.0.0.1', () => {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      if (head.length) target.write(head)
+      client.pipe(target).pipe(client)
+    })
+    client.on('error', () => target.destroy())
+    target.on('error', () => client.destroy())
+  })
+  proxy.listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  let mobile
+  try {
+    mobile = await webkit.launch({ proxy: { server: 'http://127.0.0.1:' + proxy.address().port } })
+    const page = await mobile.newPage({ ...devices['iPhone 15'], ignoreHTTPSErrors: true })
+    page.setDefaultTimeout(10000)
+    await page.goto(origin + '/')
+    await page.getByLabel('账号', { exact: true }).fill('fixture')
+    await page.getByLabel('密码', { exact: true }).fill(password)
+    const readProfile = () => page.waitForResponse(r => r.url() === origin + '/api/profile' &&
+      r.request().postDataJSON().op === 'read' && !('revision' in r.request().postDataJSON()))
+    const initial = readProfile()
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+    assert.equal((await initial).status(), 200)
+    await page.locator('.bottom-nav [href="#/my"]').click()
+    await page.locator('.viewing-center').waitFor()
+    const refreshed = readProfile()
+    await page.reload()
+    assert.equal((await refreshed).status(), 200)
+    await page.locator('.viewing-center').waitFor()
+    await page.goto(origin + '/#/ask')
+    await page.locator('.ask-setup a').click()
+    await page.getByText('未配置', { exact: true }).waitFor()
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await page.locator('#ai-address').fill('https://models.example.org/v1/chat/completions')
+    await page.locator('#ai-model').fill('demo/mini')
+    await page.locator('#ai-key').fill('mobile-key')
+    await page.getByRole('button', { name: '测试连接' }).click()
+    await page.locator('.ai-settings [role=alert]').filter({ hasText: '暂时不可用' }).waitFor()
+    await page.getByText('未配置', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '保存设置' }).click()
+    await page.getByRole('button', { name: '移除配置' }).waitFor()
+    await page.locator('.ai-controls a').click()
+    await page.locator('.ask-intro').waitFor()
+    await page.goto(origin + '/#/settings?tab=ai')
+    await page.getByText('已配置', { exact: true }).waitFor()
+    assert.equal(await page.locator('#ai-address').inputValue(), 'https://models.example.org/v1')
+    assert.equal(await page.locator('#ai-model').inputValue(), 'demo/mini')
+    assert.equal(await page.locator('#ai-key').inputValue(), '')
+    await page.locator('#ai-address').fill('https://other.example.org/v1')
+    assert.ok(await page.getByRole('button', { name: '测试连接' }).isDisabled())
+    await page.getByRole('button', { name: '移除配置' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '移除配置' }).click()
+    await page.getByText('未配置', { exact: true }).waitFor()
+    console.log('Mobile WebKit login, profile, reload and AI credential setup/removal passed')
+  } finally {
+    await mobile?.close()
+    proxy.close()
+  }
 }
 try {
   const hash = execFileSync(caddy, ['hash-password', '--plaintext', password], { env, encoding: 'utf8' })
@@ -125,6 +193,7 @@ try {
   console.log(
     'Anonymous pages, data, media, private endpoints, legacy Basic and cross-origin rejection passed',
   )
+  await mobileLogin()
 
   // Route the reserved example name to our test listener. Do not install the test CA.
   browser = await chromium.launch({
@@ -200,6 +269,16 @@ try {
   for (const value of [password, basic, session.value]) assert.ok(!state.includes(value))
   await http('/version.json', 200, { cookie })
   await http('/api/capabilities', 200, { ...api, cookie }, '{}')
+  const fixtureKey = 'sk-' + 'fixture'.repeat(4)
+  const saveKey = JSON.stringify({ op: "save", key: fixtureKey })
+  const question = JSON.stringify({ question: '冰菓' })
+  await http('/api/ask', 401, api, saveKey)
+  await http('/api/ask', 403, { ...api, cookie, origin: 'https://other.example.org' }, saveKey)
+  await http('/api/ask', 409, { ...api, cookie }, question)
+  await http('/api/ask', 200, { ...api, cookie }, saveKey)
+  await http('/api/ask', 503, { ...api, cookie }, question)
+  await http('/api/ask', 200, { ...api, cookie }, '{"op":"delete"}')
+  await http('/api/ask', 409, { ...api, cookie }, question)
   await http('/api/capabilities', 403, { ...api, cookie, origin: 'https://other.example.org' }, '{}')
   for (const action of ['cast', 'resolve', 'proxy-test'])
     await http('/api/' + action, 404, { ...api, cookie }, '{}')
@@ -292,7 +371,20 @@ try {
   await action(desktop, '确认恢复').click()
   await Promise.all([stats(page, '1'), stats(desktop, '1')])
   await desktop.goto(origin + '/#/settings')
+  // The gateway has cleared the cookie, but the logout handler has not received its response.
+  // Let profile sync observe the expired session first, while the old tab still has a route.
+  await desktop.evaluate(() => {
+    const send = window.fetch
+    window.fetch = async (url, init) => {
+      const response = await send(url, init)
+      if (url !== '/logout') return response
+      window.dispatchEvent(new Event('online'))
+      return new Promise(() => {})
+    }
+  })
+  const expired = desktop.waitForResponse(r => r.url() === origin + '/api/profile' && r.status() === 401)
   await action(desktop, '退出登录').click()
+  await expired
   await desktop.waitForURL(origin + '/login')
   await signIn('fixture-two')
   await stats(desktop, '0')
@@ -343,7 +435,8 @@ try {
   )
   assert.equal(allowed, false)
   assert.deepEqual(problems, [])
-  for (const value of [password, 'bad-password', basic, session.value]) assert.ok(!logs.includes(value))
+  await http('/api/ask', 401, { ...api, cookie }, saveKey)
+  for (const value of [fixtureKey, password, 'bad-password', basic, session.value]) assert.ok(!logs.includes(value))
   console.log(
     'Multi-tab logout, replay, revoked media, back navigation, offline denial and log checks passed',
   )

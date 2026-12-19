@@ -28,7 +28,7 @@
   display: grid;
   place-items: center;
   flex: 0 0 18%;
-  background: var(--vermilion);
+  background: var(--accent);
   clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%);
 }
 .center-stamp::before {
@@ -214,6 +214,11 @@
   flex-wrap: wrap;
 }
 @media (max-width: 550px) {
+  .viewing-center .page-title > .btn {
+    padding-inline: 10px;
+    gap: 4px;
+    font-size: 0.875rem;
+  }
   .center-server {
     gap: 4px 20px;
   }
@@ -316,7 +321,7 @@
   height: min(48px, 10vw);
 }
 .profile-presets [aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--vermilion);
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent);
 }
 @media (max-width: 580px) {
   .personal-card {

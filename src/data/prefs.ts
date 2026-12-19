@@ -3,9 +3,28 @@ export const cloud = import.meta.env?.MODE === 'cloud'
 export const hosted = cloud || import.meta.env?.MODE === 'sites'
 export const canRelay = cloud || !hosted
 
+export const styles = [
+  ['comic', '经典漫画'],
+  ['soft', '柔和圆角'],
+  ['minimal', '简约直角'],
+] as const
+
+// Keep stored accent values stable. Each swatch includes its foreground on solid buttons.
+export const accents = [
+  ['#ce3027', '朱红', 'white'],
+  ['#ff7956', '珊瑚', '#19181b'],
+  ['#ffc659', '琥珀', '#19181b'],
+  ['#79d2b6', '薄荷', '#19181b'],
+  ['#80beff', '天蓝', '#19181b'],
+  ['#405bc4', '靛蓝', 'white'],
+  ['#c4a1ff', '香芋', '#19181b'],
+  ['#ff9cbd', '樱花', '#19181b'],
+] as const
+
 export const defaults = {
   theme: 'light',
-  accent: '#ce3027',
+  appearance: styles[0][0] as string,
+  accent: accents[0][0] as string,
   oled: false,
   startup: 'home',
   ratings: true,

@@ -1,0 +1,241 @@
+.ask-chat {
+  --rose: #d8415e;
+  --petal: color-mix(in srgb, #fa758b 10%, var(--raised));
+  --rim: color-mix(in srgb, #ee728a 24%, var(--raised));
+  --bubble: var(--raised);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+[data-theme=dark] .ask-chat { --rose: #ff98aa; --bubble: #333039 }
+.ask-inline {
+  margin: 0 0 24px;
+  padding: 12px clamp(12px, 1.6vw, 22px) 14px;
+  border-radius: 20px;
+  background: linear-gradient(115deg, var(--petal), color-mix(in srgb, #ffb75d 7%, var(--raised)));
+  border: 1px solid var(--rim);
+}
+.ask-head, .ask-head button, .ask-prompts, .ask-compose form, .ask-reply, .ask-intro, .ask-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ask-head { height: 32px; color: var(--rose) }
+.ask-head strong { font-size: 1rem }
+.ask-head > span { font-size: .8rem; color: var(--sub) }
+.ask-head button:not(.back) { margin-left: auto; font-size: .84rem; color: var(--sub); padding-block: 6px; gap: 4px }
+.ask-head button:hover { color: var(--rose) }
+.ask-head [aria-expanded=true] svg { transform: rotate(180deg) }
+.ask-log {
+  max-height: min(45dvh, 355px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding: 8px;
+  padding-block: 8px 4px;
+}
+.ask-reply { align-items: flex-start; gap: 12px }
+.ask-face { width: 42px; height: 43px; object-fit: contain; flex: none }
+.ask-content { min-width: 0; flex: 1 }
+.ask-bubble, .ask-user, .ask-greeting {
+  background: var(--bubble);
+  border-radius: 5px 20px 20px;
+  padding: 12px 17px;
+  width: fit-content;
+  position: relative;
+  line-height: 1.72;
+  white-space: pre-wrap;
+}
+.ask-bubble::before, .ask-greeting::before, .ask-user::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 100%;
+  border: 8px solid transparent;
+  border-right-color: var(--bubble);
+  border-left: 0;
+}
+.ask-bubble small { color: var(--sub); display: block; margin-top: 6px }
+.ask-air { color: var(--rose); display: grid; gap: 2px; font-size: .87rem; margin-top: 8px }
+.ask-user {
+  background: var(--rim);
+  border-radius: 20px 5px 20px 20px;
+  max-width: 80%;
+  margin: 14px 10px 16px auto;
+}
+.ask-user::after { left: 100%; right: auto; border-right: 0; border-left: 8px solid var(--rim) }
+.ask-cards { display: flex; overflow-x: auto; gap: 10px; padding-top: 8px; scrollbar-width: thin }
+.ask-cards article {
+  display: flex;
+  flex: 0 0 min(290px, 100%);
+  background: var(--bubble);
+  border-radius: 14px;
+  gap: 12px;
+  padding: 9px;
+  align-items: center;
+}
+.ask-cards article > div { flex: 1; min-width: 0 }
+.ask-poster { display: block; width: 58px; height: 82px; border-radius: 8px; overflow: hidden; flex: none }
+.ask-poster img { width: 100%; height: 100%; object-fit: cover }
+.ask-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+  font-weight: 700;
+  font-size: .97rem;
+}
+.ask-name:hover { color: var(--rose) }
+.ask-cards article p { color: var(--sub); margin: 4px 0 7px; font-size: .78rem }
+.ask-cards article b { color: var(--gold); margin-right: 7px }
+.ask-actions { font-size: .8rem; gap: 12px; color: var(--rose); flex-wrap: wrap; row-gap: 4px }
+.ask-actions a:first-child { padding: 3px 10px; border-radius: 99px; background: var(--petal) }
+.ask-actions a svg { margin-right: 4px }
+.ask-proof { font-size: .78rem; color: var(--sub); margin: 6px 0 3px 4px }
+.ask-proof summary { width: fit-content; cursor: pointer }
+.ask-proof a { color: var(--rose); display: block; margin-top: 4px }
+.ask-proof pre { font-size: .8rem; white-space: pre-wrap; padding: 12px; border-radius: 14px; background: var(--bubble) }
+.ask-prompts { overflow: auto; padding-bottom: 8px; scrollbar-width: none }
+.ask-prompts button, .ask-retry {
+  border: 1px solid var(--rim);
+  color: var(--rose);
+  background: var(--bubble);
+  border-radius: 100px;
+  padding: 6px 12px;
+  font-size: .83rem;
+  white-space: nowrap;
+}
+.ask-retry { white-space: normal }
+.ask-prompts button:hover, .ask-examples button:hover { background: var(--rim) }
+.ask-compose form {
+  padding: 6px 7px 6px 18px;
+  border-radius: 28px;
+  background: var(--bubble);
+  border: 1px solid var(--rim);
+}
+.ask-compose form:focus-within { border-color: var(--rose) }
+.ask-compose input { flex: 1; height: 34px; font-size: 16px }
+.ask-send { border-radius: 50%; background: #da3d59; color: white; width: 34px; height: 34px; flex: none }
+.ask-inline .ask-compose { margin: 4px 0 0 54px }
+.ask-inline .ask-compose form { padding-block: 4px }
+.ask-inline .ask-bubble { font-size: .95rem; padding-block: 9px }
+.ask-log [role=alert] { color: var(--danger); padding: 10px 0; font-size: .9rem }
+.ask-room {
+  max-width: 1024px;
+  height: calc(100dvh - var(--bar) - 64px);
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  padding-inline: clamp(16px, 6vw, 80px);
+}
+.page:has(.ask-room) {
+  background: radial-gradient(ellipse at 28% 20%, color-mix(in srgb, #ffb461 10%, transparent), transparent 50%),
+    radial-gradient(ellipse at 80% 50%, var(--petal), transparent 70%);
+  min-height: calc(100dvh - var(--bar));
+}
+.page:has(.ask-room) + .footer { display: none }
+.ask-room .ask-head { margin: 0 0 18px; color: var(--ink) }
+.ask-room .ask-head strong { font-size: 1.27rem }
+.ask-room .ask-head button:not(.back) { font-size: .93rem }
+.ask-room .ask-head .back { margin-left: -10px }
+.ask-room .ask-log { flex: 1; max-height: none; padding-right: 5px }
+.ask-room .ask-content { max-width: min(82%, 670px) }
+.ask-room .ask-face { width: 50px; height: 51px }
+.ask-room .ask-cards { flex-wrap: wrap }
+.ask-room .ask-cards article { flex-basis: min(306px, 100%); border: 1px solid var(--rim) }
+.ask-room .ask-compose { padding-top: 14px }
+.ask-room .ask-compose form { padding: 9px 10px 9px 22px; border-radius: 36px }
+.ask-room .ask-send { width: 40px; height: 40px }
+.ask-room .ask-compose small { display: block; margin-top: 10px; color: var(--sub); font-size: .76rem; text-align: center }
+.ask-welcome { max-width: 565px; margin: clamp(14px, 7dvh, 96px) auto 28px }
+.ask-intro { justify-content: center; gap: 16px; position: relative; isolation: isolate }
+.ask-intro::before {
+  content: ''; position: absolute; inset: 5% 28% 0 0; z-index: -1;
+  background: radial-gradient(circle, #fa9b95 1.4px, transparent 1.5px) 0 0/10px 10px;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+}
+.ask-intro img { width: 33%; max-width: 174px }
+.ask-greeting { padding: 18px 24px; border-radius: 28px 28px 28px 7px; white-space: normal }
+.ask-greeting::before { top: 58% }
+.ask-greeting strong { font-size: 1.4rem; font-weight: 820; color: var(--rose) }
+.ask-greeting p { font-size: .98rem; margin-top: 5px }
+.ask-examples { display: grid; gap: 10px; margin: 30px auto 0; width: min(100%, 434px) }
+.ask-examples button { background: var(--bubble); text-align: left; padding: 12px 18px; border-radius: 18px; justify-content: space-between; font-size: .95rem }
+.ask-examples svg { color: var(--rose) }
+@media(max-width: 760px) {
+  .page:has(.ask-room) { padding-top: 16px; min-height: 0 }
+  .ask-room { height: calc(100dvh - var(--bar) - 99px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); min-height: 355px }
+  .ask-room .ask-head { margin-bottom: 8px }
+  .ask-room .ask-content { max-width: calc(100% - 46px) }
+  .ask-room .ask-face, .ask-face { width: 34px; height: 35px }
+  .ask-inline .ask-compose { margin-left: 0 }
+  .ask-reply { gap: 9px }
+  .ask-welcome { margin-top: 5dvh }
+  .ask-greeting { padding: 12px; border-radius: 18px }
+  .ask-greeting strong { font-size: 1.05rem }
+  .ask-greeting p { font-size: .85rem }
+  .ask-intro { gap: 10px }
+  .ask-bubble { padding: 10px 13px; font-size: .94rem }
+  .ask-examples button { font-size: .88rem; padding: 11px 14px }
+  .ask-cards article { gap: 8px }
+  .ask-cards article p { font-size: .72rem }
+  .ask-actions { gap: 8px }
+  .ask-inline { padding: 8px 10px 11px; margin-bottom: 16px }
+  .ask-inline .ask-cards article { padding: 6px 8px }
+  .ask-inline .ask-poster { width: 46px; height: 66px }
+  .ask-inline .ask-name { font-size: .88rem }
+  .ask-inline .ask-cards article p { margin: 2px 0 4px }
+  .ask-inline .ask-bubble { font-size: .89rem; padding: 8px 12px; line-height: 1.6 }
+  .ask-inline .ask-log { max-height: min(42dvh, 290px) }
+  .ask-prompts button { font-size: .77rem; padding: 6px 9px }
+}
+.ask-inline .ask-setup { margin: 12px 0 4px }
+.ask-setup a, .ask-setup button, .ask-log [role=alert] a {
+  color: var(--rose);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.ask-series {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--bubble);
+  border: 1px solid var(--rim);
+  border-radius: 16px;
+  max-width: 920px;
+}
+.ask-series header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ask-series header span, .ask-series summary {
+  color: var(--rose);
+  font-size: .83rem;
+  font-weight: 600;
+}
+.ask-season-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px 12px;
+}
+.ask-installment { display: flex; gap: 10px; align-items: center; min-width: 0 }
+.ask-series .ask-poster { width: 53px; height: 76px; border-radius: 7px }
+.ask-installment > div { min-width: 0 }
+.ask-installment .ask-name { font-size: .92rem }
+.ask-installment small { display: block; font-size: .75rem; line-height: 1.45; color: var(--sub); margin: 3px 0 5px }
+.ask-installment .ask-actions { gap: 4px 9px; font-size: .78rem }
+.ask-series details { margin-top: 12px; border-top: 1px solid var(--rim); padding-top: 10px }
+.ask-series summary { cursor: pointer; width: fit-content }
+.ask-series details[open] summary { margin-bottom: 12px }
+.ask-room .ask-reply:has(.ask-series) .ask-content { max-width: min(860px, calc(100% - 62px)) }
+@media(max-width: 760px) {
+  .ask-series { padding: 10px }
+  .ask-season-grid { gap: 10px }
+  .ask-installment .ask-actions { gap: 4px 7px }
+  .ask-room .ask-reply:has(.ask-series) .ask-content { max-width: calc(100% - 46px) }
+}

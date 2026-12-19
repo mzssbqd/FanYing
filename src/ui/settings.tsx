@@ -1,7 +1,8 @@
 import { speedRange } from '../player/playback.ts'
 import { Picker } from './picker.tsx'
 import { siteName } from '../data/brand.ts'
-import { useState, useEffect, type ReactNode } from 'react'
+import { SearchMode } from './search.tsx'
+import { useContext, useState, useEffect, type ReactNode } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -16,9 +17,10 @@ import {
   Palette,
   Puzzle,
   RefreshCw,
+  Sparkles,
   Subtitles,
 } from 'lucide-react'
-import { cloud, defaults, hosted, keyName, shortcutLabels as keys, type Shortcut } from '../data/prefs.ts'
+import { accents, cloud, defaults, hosted, keyName, shortcutLabels as keys, styles, type Shortcut } from '../data/prefs.ts'
 import { usePrefs, notify, updatePrefs, setRecent, removeHistory } from '../data/store.ts'
 import { clearLog, useLog } from '../data/diagnostics.ts'
 import { message, useData, saveFile, request } from '../data/request.ts'
@@ -35,11 +37,12 @@ import {
 } from './options.tsx'
 import { Sync } from './sync.tsx'
 import { Rules } from './rules.tsx'
-import { confirmAction, Back, Load, Modal } from './shared.tsx'
+import { PageHeading, confirmAction, Load, Modal } from './shared.tsx'
 import './settings.css'
 
 const groups = [
   ['appearance', '外观与首页', Palette],
+  ['ai', 'AI 设置', Sparkles],
   ['rules', '视频源', Puzzle],
   ['player', '播放与手势', MonitorPlay],
   ['overlay', '字幕与弹幕', Subtitles],
@@ -63,26 +66,30 @@ function Appearance() {
           ['system', '跟随系统'],
         ]}
       />
-      <div className="option">
-        <span>强调色</span>
+      <div className="appearance-group" role="group" aria-label="界面风格">
+        <span>界面风格</span>
+        <div className="style-options">
+          {styles.map(([id, name]) => (
+            <button key={id} aria-pressed={p.appearance === id} onClick={() => updatePrefs({ appearance: id })}>
+              <span aria-hidden="true" className="style-preview" data-appearance={id}>
+                <span className="sample-poster" />
+                <span className="sample-title" />
+                <span className="sample-button" />
+              </span>
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="appearance-group" role="group" aria-label="主题色">
+        <span>主题色</span>
         <div className="accents">
-          {[
-            ['#ce3027', '朱红'],
-            ['#ff7956', '珊瑚'],
-            ['#ffc659', '琥珀'],
-            ['#79d2b6', '薄荷'],
-            ['#80beff', '天蓝'],
-            ['#c4a1ff', '香芋'],
-            ['#ff9cbd', '樱花'],
-          ].map(([v, name]) => (
-            <button
-              key={v}
-              style={{ background: v, color: v === defaults.accent ? 'white' : undefined }}
-              aria-label={name}
-              aria-pressed={v === p.accent}
-              onClick={() => updatePrefs({ accent: v })}
-            >
-              {v === p.accent && <Check size={15} />}
+          {accents.map(([value, name, color]) => (
+            <button key={value} aria-pressed={value === p.accent} onClick={() => updatePrefs({ accent: value })}>
+              <span style={{ background: value, color }}>
+                {value === p.accent && <Check size={17} />}
+              </span>
+              {name}
             </button>
           ))}
         </div>
@@ -621,6 +628,14 @@ function About() {
         </>
       )}
       <SourceLink href="https://www.dandanplay.com/">弹弹play</SourceLink>
+      <SourceLink href="https://github.com/Rhilip/BangumiExtLinker">BangumiExtLinker · 作品编号映射 · CC BY 4.0</SourceLink>
+      <SourceLink href="https://www.tvmaze.com/">TVmaze · 横图索引 · CC BY-SA</SourceLink>
+      <SourceLink href="https://fanart.tv/">Fanart.tv · 作品背景图</SourceLink>
+      <SourceLink href="https://www.themoviedb.org/">
+        <img alt="TMDB" width="96" loading="lazy" referrerPolicy="no-referrer"
+          src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" />
+      </SourceLink>
+      <p className="hint">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <SourceLink href="https://trace.moe/">trace.moe</SourceLink>
       <SourceLink href="https://github.com/bloc97/Anime4K">Anime4K · © 2019 bloc97</SourceLink>
       <a href="/anime4k-license.txt" className="subtle" target="_blank" rel="noreferrer">
@@ -640,7 +655,91 @@ function Overlay() {
     </>
   )
 }
+type AIStatus = { configured: boolean; baseURL: string; model: string }
+function AISettings() {
+  const status = useData<AIStatus>('ask', { op: 'status' }, true, 6000)
+  const [address, setAddress] = useState<string>()
+  const [name, setName] = useState<string>()
+  const [key, edit] = useState('')
+  const [busy, wait] = useState('')
+  const [error, fail] = useState('')
+  const [result, report] = useState('')
+  const saved = status.data
+  const baseURL = address ?? saved?.baseURL ?? ''
+  const model = name ?? saved?.model ?? ''
+  const changed = saved?.configured && baseURL.trim().replace(/\/+$/, '') !== saved.baseURL
+  const reuse = saved?.configured && !changed
+  const disabled = !!busy || !saved || !model.trim() || !baseURL.trim() || (!reuse && !key.trim())
+  function clearResult() {
+    fail('')
+    report('')
+  }
+  async function change(op: 'save' | 'delete' | 'test') {
+    if (busy || (op !== 'delete' && disabled)) return
+    if (op === 'delete' && !await confirmAction('移除后，重新配置才能使用 AI 检索。', '移除配置')) return
+    wait(op)
+    clearResult()
+    try {
+      const data = op === 'delete' ? { op } : { op, baseURL: baseURL.trim(), model: model.trim(), key: key.trim() }
+      if (op === 'test') {
+        const checked = await request<{ elapsed: number }>('ask', data, AbortSignal.timeout(18000))
+        report('连接成功 · 工具调用正常 · ' + checked.elapsed + ' ms')
+        return
+      }
+      await request('ask', data, AbortSignal.timeout(8000))
+      edit('')
+      setAddress(undefined)
+      setName(undefined)
+      status.retry()
+      notify(op === 'save' ? '已保存 AI 设置' : '已移除 AI 配置')
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      wait('')
+    }
+  }
+  return <>
+    <h2>AI 设置</h2>
+    <form className="ai-settings" autoComplete="off" onChange={clearResult}
+      onSubmit={e => { e.preventDefault(); void change('save') }}>
+      <div className="ai-service">
+        <Sparkles size={21} /><strong>模型服务</strong>
+        <span>{status.loading ? '读取中…' : status.error ? '读取失败' : saved?.configured ? '已配置' : '未配置'}</span>
+      </div>
+      <p>支持兼容 OpenAI Chat Completions 的服务。请选择能调用工具并输出 JSON 的模型。</p>
+      <label htmlFor="ai-address">API 地址</label>
+      <input id="ai-address" type="url" autoComplete="off" spellCheck={false} autoCapitalize="none"
+        placeholder="https://api.example.com/v1" maxLength={1024} disabled={!!busy || !saved}
+        value={baseURL} onChange={e => setAddress(e.target.value)} />
+      <p>填写公网 HTTPS 基础地址或完整的 /chat/completions 地址。仅使用你信任的服务。</p>
+      <label htmlFor="ai-key">API Key</label>
+      <input id="ai-key" type="password" autoComplete="off" spellCheck={false} autoCapitalize="none"
+        placeholder={changed ? '地址已更改，请重新填写密钥' : reuse ? '已保存，留空沿用原密钥' : '粘贴服务商提供的密钥'}
+        maxLength={2048} value={key} disabled={!!busy || !saved} onChange={e => edit(e.target.value)} />
+      <label htmlFor="ai-model">模型名称</label>
+      <input id="ai-model" type="text" autoComplete="off" spellCheck={false} autoCapitalize="none"
+        placeholder="填写服务商提供的模型 ID" maxLength={160} value={model}
+        disabled={!!busy || !saved} onChange={e => setName(e.target.value)} />
+      <p>测试会向当前地址发送一条简短请求，可能产生少量费用。点击保存后，找番和追问才会使用新配置。</p>
+      <div className="ai-controls">
+        <button className="btn secondary" type="button" disabled={disabled} onClick={() => change('test')}>
+          {busy === 'test' ? '正在测试…' : '测试连接'}
+        </button>
+        <button className="btn primary" disabled={disabled}>{busy === 'save' ? '保存中…' : '保存设置'}</button>
+        {saved?.configured && <a href="#/ask">去找番 <ChevronRight size={16} /></a>}
+      </div>
+      {status.error && <p role="alert">{status.error} <button type="button" onClick={status.retry}>重试</button></p>}
+      {error && <p role="alert">{error}</p>}
+      {result && <p role="status"><Check size={16} />{result}</p>}
+      <div className="ai-privacy">
+        <p>{cloud ? '密钥按账号加密保存在服务器上，同一账号可跨设备使用。' : '密钥仅保留在本机服务内存中，重启后需重新填写。'}</p>
+        {saved?.configured && <button type="button" disabled={!!busy} onClick={() => change('delete')}>移除配置</button>}
+      </div>
+    </form>
+  </>
+}
 const sections = {
+  ai: AISettings,
   appearance: Appearance,
   rules: Rules,
   player: Player,
@@ -652,7 +751,9 @@ const sections = {
   about: About,
 }
 export function Settings({ params }: { params: URLSearchParams }) {
-  const tab = groups.find(([key]) => key === params.get('tab'))?.[0] || 'appearance'
+  const mode = useContext(SearchMode)
+  const visible = groups.filter(([id]) => id !== 'ai' || mode)
+  const tab = visible.find(([key]) => key === params.get('tab'))?.[0] || 'appearance'
   const View = sections[tab]
   useEffect(() => {
     const el = document.querySelector<HTMLElement>('.pref-nav [aria-current]')
@@ -661,10 +762,10 @@ export function Settings({ params }: { params: URLSearchParams }) {
   }, [tab])
   return (
     <div className="wrap settings">
-      <h1>设置</h1>
+      <PageHeading>设置</PageHeading>
       <div className="settings-layout">
         <nav className="pref-nav" aria-label="设置分类">
-          {groups.map(([key, label, Icon]) => (
+          {visible.map(([key, label, Icon]) => (
             <a href={'#/settings?tab=' + key} aria-current={tab === key ? 'page' : undefined} key={key}>
               <Icon />
               {label}
@@ -672,12 +773,6 @@ export function Settings({ params }: { params: URLSearchParams }) {
           ))}
         </nav>
         <section className="panel-options">
-          {tab === 'rules' && params.get('from') === 'play' && (
-            <div className="row back-player">
-              <Back fallback="#/open" />
-              <span>返回播放页</span>
-            </div>
-          )}
           <View />
         </section>
       </div>

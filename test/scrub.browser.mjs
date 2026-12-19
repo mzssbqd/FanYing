@@ -30,13 +30,14 @@ const dots = [
   {time:0,type:4,color:'#fff',source:'DanDanPlay',text:'Before seek'},
   {time:8,type:4,color:'#fff',source:'DanDanPlay',text:'After seek'},
 ]
+const cache = new Map()
 const media = { url: '/fixture.mp4', hls: false, signal: new AbortController().signal }
 function Fixture() {
   const video = useRef(null)
   return <><video ref={video} src="/fixture.mp4" preload="metadata" muted />
     <div className="stage" style={{position:"absolute",top:0,width:300,height:240}}><Overlays video={video} captions={[]} dots={dots} /></div>
     <div className="control-bar" style={{position:'absolute',top:290,width:'min(92vw, 550px)'}}>
-      <Scrubber video={video} media={media} time={0} length={12} buffer={0} controls={() => {}} />
+      <Scrubber video={video} media={media} cache={cache} lowMemory={false} time={0} length={12} buffer={0} controls={() => {}} />
     </div>
   </>
 }

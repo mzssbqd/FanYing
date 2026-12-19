@@ -117,7 +117,9 @@ async function scenario(name, roads, check, prefs = {}) {
           if (q.bgm === show.id) return route.fulfill({ json: { bangumi: {
             source: q.source, total: pair ? 2 : 4,
             episodes: Array.from({ length: pair ? 2 : 4 }, (_, i) => ({
-              episodeId: (pair ? 301 : 701) + i, number: i + 1, seconds: pair ? 120 : 60,
+              episodeId: (pair ? 301 : 701) + i, seconds: pair ? 120 : 60,
+              number: !pair && prefs.pairSequel ? i + 12 : i + 1,
+              seasonNumber: !pair && prefs.pairSequel ? i + 1 : undefined,
               episodeTitle: pair ? '前篇 / 后篇' : '第' + (i + 1) + '集',
             })),
           } } })
@@ -234,6 +236,25 @@ async function scenario(name, roads, check, prefs = {}) {
     return v?.currentSrc.endsWith('/' + path) && !v.paused && v.currentTime > 0.05
   }, file)
   try {
+    if (prefs.historyLabel) {
+      const entry = { rule: rule.name, source: '/chapters', title: show.title, road: 0, episode: 0, label: prefs.historyLabel }
+      const key = JSON.stringify([show.id, entry.rule, entry.source, 0, 0])
+      const watch = { show, entry, at: 100, seconds: 24, duration: 60, complete: false }
+      await page.goto(app + '/symbol.svg')
+      await page.evaluate(async ({ key, watch, cachedLabel }) => {
+        const scope = 'a'.repeat(64)
+        localStorage.setItem('kazumi:library:' + scope + ':0', JSON.stringify({
+          schema: 1, items: {}, history: { [key]: watch }, cleared: 0,
+        }))
+        if (!cachedLabel) return
+        const id = scope + '-fixture'
+        const cache = await caches.open('kazumi-media-' + id)
+        await cache.put('/offline/' + id + '/info.json', Response.json({
+          id, show: watch.show, entry: { ...watch.entry, label: cachedLabel },
+          url: 'https://video.example.org/cached.mp4', hls: false,
+        }))
+      }, { key, watch, cachedLabel: prefs.cachedLabel })
+    }
     await page.goto(app + '/#/play/' + show.id + (prefs.route || ''))
     assert.equal(await page.getByRole('dialog', { name: '选择播放方式' }).count(), 0)
     const waitForHold = () => Promise.race([
@@ -253,6 +274,106 @@ async function scenario(name, roads, check, prefs = {}) {
 }
 
 try {
+  for (const cached of [false, true]) {
+    await scenario('列表重排后按详情页集号播放，不误用旧' + (cached ? '缓存' : '进度'),
+      [['first.mp4', 'second.mp4']], async ({ page, playing, attempts }) => {
+        await playing('first.mp4')
+        assert.ok(await page.locator('video').evaluate(v => v.currentTime < 2))
+        assert.deepEqual(attempts, ['first.mp4'])
+      }, { route: '?ep=0', historyLabel: '第2集', cachedLabel: cached && '第2集', danmakuFixture: false })
+  }
+
+  await scenario('同集标签格式变化时保留进度，仍优先使用匹配的缓存',
+    [['first.mp4']], async ({ page, playing, attempts }) => {
+      await playing('cached.mp4')
+      assert.ok(await page.locator('video').evaluate(v => Math.abs(v.currentTime - 24) < 2))
+      assert.deepEqual(attempts, ['cached.mp4'])
+    }, { route: '?ep=0', historyLabel: 'EP01', cachedLabel: '第1集', danmakuFixture: false })
+
+  await scenario('从已失效的特典历史返回时不把列表位置当正片',
+    [['first.mp4']], async ({ page, attempts }) => {
+      await page.locator('.stage-error').getByText(/核对分集/).waitFor()
+      assert.deepEqual(attempts, [])
+    }, { historyLabel: 'SP1', danmakuFixture: false })
+
+  await scenario('HLS 预览超时后，指针仍能查看已缓存的画面',
+    ['resume.m3u8'], async ({ page, waitForHold }) => {
+      await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.5)
+      const at = await page.locator('video').evaluate(v => { v.pause(); return v.currentTime })
+      const box = await page.getByRole('slider', { name: '播放进度' }).boundingBox()
+      const hover = t => page.mouse.move(box.x + box.width * t / 60, box.y + box.height / 2)
+      const cached = page.locator('.seek-preview img[data-time="0"]')
+      await hover(0.5)
+      const src = await cached.getAttribute('src')
+      await hover(40)
+      await waitForHold()
+      await page.clock.fastForward(13000)
+      await page.getByText('预览不可用').waitFor()
+      await hover(0.5)
+      assert.equal(await cached.getAttribute('src'), src)
+      assert.equal(await page.locator('video').evaluate(v => v.currentTime), at)
+    }, { slowPreview: true, danmakuFixture: false })
+
+  await scenario('手动换源沿用实际集号和进度，跳过倒序列表开头的特典',
+    [['original.mp4', 'unused.mp4']], async ({ page, playing }) => {
+      await playing('original.mp4')
+      const video = page.locator('video')
+      await video.evaluate(v => { v.pause(); v.currentTime = 16 })
+      await page.locator('.channel').getByRole('button', { name: '换源' }).click()
+      await page.getByRole('button', { name: '模拟作品', exact: true }).last().click()
+      await playing('first.mp4')
+      const at = await video.evaluate(v => v.currentTime)
+      assert.ok(Math.abs(at - 16) < 2, String(at))
+    }, { externalFixture: true, danmakuFixture: false })
+
+  await scenario('同源备用线路兼容中文集号，跳过预告和歧义集号',
+    [['empty'], [{ path: 'pv.mp4', label: '第一集 预告' }],
+      [{ path: 'ambiguous.mp4', label: '第一集' }, { path: 'duplicate.mp4', label: '01' }],
+      [{ path: 'wrong.mp4', label: '第二集' }, { path: 'correct.mp4', label: '第一話' }]],
+    async ({ attempts, playing }) => {
+      await playing('correct.mp4')
+      assert.deepEqual(attempts, ['empty', 'correct.mp4'])
+    }, { danmakuFixture: false })
+
+  for (const same of [true, false]) {
+    await scenario('手动切换倒序线路' + (same ? '保留同集进度' : '不把进度带到另一集'),
+      [['first.mp4', 'unused.mp4'], [{ path: 'other.mp4', label: '02' }, { path: 'same.mp4', label: '01' }]],
+      async ({ page, playing }) => {
+        await playing('first.mp4')
+        const video = page.locator('video')
+        await video.evaluate(v => { v.pause(); v.currentTime = 24 })
+        await page.waitForFunction(() => !document.querySelector('video').seeking)
+        await page.getByRole('combobox', { name: '切换线路' }).click()
+        await page.getByRole('option').nth(1).click()
+        await page.locator('.chapter-list').getByText(same ? '01' : '02', { exact: true }).click()
+        await playing(same ? 'same.mp4' : 'other.mp4')
+        const at = await video.evaluate(v => v.currentTime)
+        assert.ok(Math.abs(at - (same ? 24 : 0)) < 2, String(at))
+      }, { danmakuFixture: false })
+  }
+
+  for (const autoplay of [true, false]) {
+    await scenario((autoplay ? '暂停后' : '首次播放前') + '回到零点再换线，保留暂停与零点',
+      ['first.mp4', 'backup.mp4'], async ({ page, playing }) => {
+        if (autoplay) await playing('first.mp4')
+        else await page.waitForFunction(() => document.querySelector('video')?.currentTime === 12)
+        const video = page.locator('video')
+        await video.evaluate(v => v.pause())
+        const slider = page.getByRole('slider', { name: '播放进度' })
+        await slider.press('Home')
+        await page.waitForFunction(() => {
+          const v = document.querySelector('video')
+          return v.currentTime === 0 && !v.seeking
+        })
+        await video.evaluate(v => v.dispatchEvent(new Event('error')))
+        await page.waitForFunction(() => {
+          const v = document.querySelector('video')
+          return v.currentSrc.endsWith('/backup.mp4') && v.readyState >= 1 && !v.seeking
+        })
+        assert.deepEqual(await video.evaluate(v => [v.paused, v.currentTime]), [true, 0])
+      }, { autoplay, intro: 12, danmakuFixture: false })
+  }
+
   for (const file of ['allow.mp4', 'resume.m3u8']) {
     await scenario(file + ' 触屏拖动只在松手时跳转一次', [file], async ({ page }) => {
       await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1)
@@ -504,7 +625,7 @@ try {
       await playing('second.mp4')
       assert.deepEqual(attempts, ['first.mp4', 'second.mp4'])
       await page.locator('video').evaluate(v => v.pause())
-      assert.ok(await page.getByRole('button', { name: '下一集' }).isDisabled())
+      assert.ok(await page.locator('.transport').getByRole('button', { name: '下一集' }).isDisabled())
     }, { autoNext: true, danmakuFixture: false })
 
   await scenario('特别篇只按明确类型和编号播放，忽略位置相同的正片和预告',
@@ -541,7 +662,7 @@ try {
       assert.equal(await page.locator('.chapter-list [aria-pressed=true]').innerText(), '02')
       assert.deepEqual(attempts.filter(a => a !== 'alternate'), ['empty', 'other', 'backup', 'first.mp4', 'second.mp4'])
       await page.locator('video').evaluate(v => v.pause())
-      assert.ok(await page.getByRole('button', { name: '下一集' }).isDisabled())
+      assert.ok(await page.locator('.transport').getByRole('button', { name: '下一集' }).isDisabled())
     }, { externalFixture: true, autoNext: true, danmakuFixture: false })
 
   await scenario('配音未知时等待用户确认，确认后播放同名影片',
@@ -592,6 +713,12 @@ try {
       await page.getByText(/已按时长估算合并集分界/).waitFor()
       assert.deepEqual(danmaku.filter(q => q.episode).map(q => q.episode).sort(), [301, 702])
     }, { pairFixture: true, route: '?ep=1' })
+  await scenario('续季从总第 12 集起编号，第二集只取合并视频的后半段弹幕',
+    [[{ path: 'ok.mp4', label: 'S02E02' }]], async ({ page, playing, danmaku }) => {
+      await playing('ok.mp4')
+      await page.getByRole('button', { name: '弹幕 2', exact: true }).waitFor()
+      assert.deepEqual(danmaku.filter(q => q.episode).map(q => q.episode).sort(), [301, 702])
+    }, { pairFixture: true, pairSequel: true, route: '?ep=1' })
   await scenario('多源弹幕独立加载，单源失败和慢响应不阻塞其他来源',
     ['ok.mp4'], async ({ page, playing, waitForHold, release }) => {
       await playing('ok.mp4')
@@ -751,7 +878,7 @@ try {
       await playing('second.mp4')
       assert.equal(await page.locator('.chapter-list [aria-pressed=true]').innerText(), 'EP02')
       await video.evaluate((v) => v.pause())
-      assert.ok(await page.getByRole('button', { name: '下一集' }).isDisabled())
+      assert.ok(await page.locator('.transport').getByRole('button', { name: '下一集' }).isDisabled())
       await video.evaluate((v) => {
         v.dispatchEvent(new Event('ended'))
         v.dispatchEvent(new Event('error'))

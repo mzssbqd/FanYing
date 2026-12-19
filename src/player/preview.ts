@@ -245,5 +245,7 @@ export function usePreview(video: VideoRef, media: Playback | undefined, target:
   useEffect(() => {
     request.current?.(bucket ?? undefined)
   }, [bucket, cache, media, native, video])
-  return { frame, failed, nativeVideo }
+  // A preview decoder failure must not hide frames already sampled from playback.
+  const cached = failed && !native && bucket != null ? nearestFrame(cache, bucket, nearbySeconds) : undefined
+  return { frame: cached ?? frame, failed, nativeVideo }
 }

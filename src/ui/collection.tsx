@@ -30,7 +30,7 @@ import {
 } from '../data/store.ts'
 import { message, saveFile } from '../data/request.ts'
 import { fromSelections, toSelections } from '../data/sync.ts'
-import { confirmAction, Chapter, Cover, Empty, Favorite, href, Modal, PosterMarks, resumeLink, Tabs } from './shared.tsx'
+import { PageHeading, confirmAction, Chapter, Cover, Empty, Favorite, href, Modal, PosterMarks, resumeLink, Tabs } from './shared.tsx'
 
 export function Watched({ show, label = false }: { show: Show; label?: boolean }) {
   const yes = !!useLibrary().items[show.id]?.watched
@@ -140,7 +140,7 @@ export function Shelf({ params }: { params: URLSearchParams }) {
     <div className={'wrap personal' + (searching || q ? ' is-searching' : '')}>
       <div className="page-title">
         <div>
-          <h1>我的番单</h1>
+          <PageHeading>我的番单</PageHeading>
           <p>
             追番 <b>{marked.filter((v) => v.status !== '未收藏').length}</b> 部　看过{' '}
             <b>{marked.filter((v) => v.watched).length}</b> 部　喜欢{' '}
@@ -400,7 +400,7 @@ export function History() {
   return (
     <div className="wrap narrow">
       <div className="page-title">
-        <h1>观看历史</h1>
+        <PageHeading>观看历史</PageHeading>
         <button
           className="subtle"
           disabled={!history.length}

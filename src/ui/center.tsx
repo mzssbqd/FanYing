@@ -10,7 +10,7 @@ import { siteTitle } from '../data/brand.ts'
 import { bundledCover, prettyTime, type Watch } from '../data/model.ts'
 import { overview } from '../data/overview.ts'
 import { useLibrary, useLibraryBlocked, usePrefs } from '../data/store.ts'
-import { resumeLink } from './shared.tsx'
+import { PageHeading, resumeLink } from './shared.tsx'
 import { Dav } from './sync.tsx'
 import './center.css'
 
@@ -55,7 +55,7 @@ export default function Center() {
   return (
     <div className="wrap viewing-center">
       <div className="page-title">
-        <h1>个人中心</h1>
+        <PageHeading>个人中心</PageHeading>
         <button
           className="btn secondary"
           aria-expanded={showDav && !blocked}

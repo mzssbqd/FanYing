@@ -5,6 +5,7 @@ import { type Entry, type Road, type Show, type Watch, watchKey } from '../data/
 import { request } from '../data/request.ts'
 import { getLibrary, getPrefs } from '../data/store.ts'
 import type { Saved } from './archive.ts'
+import { episodeKey } from './episode.ts'
 import { addressKey } from './failover.ts'
 
 export type Channel = {
@@ -128,9 +129,11 @@ export function entryAt(selection: Pick): Entry {
     }
   )
 }
-export function previousWatch(show: Show, entry: Entry): Watch | undefined {
-  const previous = getLibrary().history[watchKey(show.id, entry)]
-  if (!previous?.deleted) return previous
+export function previousWatch(show: Show, entry: Entry, library = getLibrary()): Watch | undefined {
+  const previous = library.history[watchKey(show.id, entry)]
+  // A source can reorder its list without changing the storage key.
+  if (previous && !previous.deleted && episodeKey(previous.entry.label) === episodeKey(entry.label))
+    return previous
 }
 export function startTime(show: Show, pick: Pick) {
   if (pick.time !== undefined) return pick.time

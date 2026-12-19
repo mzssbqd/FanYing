@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { profileRequest } from './profile-api.ts'
 import { profileStore } from './profiles.ts'
 import { fromSiteProxy } from './ingress.ts'
+import { gateAsk } from './ask-api.ts'
 
 const cookie = '__Host-kazumi'
 const flags = '; Path=/; Secure; HttpOnly; SameSite=Lax'
@@ -66,6 +67,7 @@ export function loginServer(origin: string, verifySocket: string, profileDir?: s
     throw Error('请将 KAZUMI_PROFILE_RENAME 设置为旧登录名:新登录名')
   const binding = rename ? { previous, current } : undefined
   const profiles = profileDir ? profileStore(profileDir) : undefined
+  const ask = gateAsk(profileDir)
   const sessions = new Map<string, { expires: number; user: string }>()
   const attempts = new Map<string, { count: number; until: number }>()
 
@@ -100,6 +102,10 @@ export function loginServer(origin: string, verifySocket: string, profileDir?: s
     const verifiedUser = () => {
       const session = current ? sessions.get(current) : undefined
       return session && session.expires > Date.now() ? session.user : undefined
+    }
+    if (url.pathname === '/api/ask') {
+      const user = verifiedUser()
+      return ask(req, res, origin, binding && user === binding.current ? binding.previous : user)
     }
     if (url.pathname === '/api/profile') return profileRequest(req, res, origin, verifiedUser, profiles, binding)
     const active = !!verifiedUser()

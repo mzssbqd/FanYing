@@ -33,9 +33,11 @@ export async function request<T>(action: string, payload: unknown = {}, signal?:
         })
       : await fetch('/api/' + action, {
           method: 'POST',
-          ...(cloud && action === 'webdav' && {
+          ...(((cloud && action === 'webdav') || action === 'ask') && {
             redirect: 'error' as const, mode: 'same-origin' as const, cache: 'no-store' as const,
           }),
+          // With no-referrer WebKit otherwise sends Origin: null for same-origin POSTs.
+          ...(action === 'ask' && { referrerPolicy: 'same-origin' as const }),
           headers: {
             'content-type': 'application/json',
             'X-Kazumi': 'web',

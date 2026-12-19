@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   Bookmark,
   CalendarDays,
   Clapperboard,
@@ -34,15 +33,24 @@ export const resumeLink = (w: Watch) => '#/play/' + w.show.id + '?resume=' + w.a
 export const go = (path: string) => {
   location.hash = path
 }
-export function Back({ fallback = '#/' }: { fallback?: string }) {
+export function Back({ fallback = '#/home' }: { fallback?: string }) {
+  const fromPlayer = ['play', 'open'].includes(history.state?.previousPage)
   return (
     <button
       className="icon back"
-      aria-label="返回"
+      aria-label={fromPlayer ? '返回播放页' : '返回'}
       onClick={() => (history.state?.fromSite ? history.back() : go(fallback))}
     >
-      <ArrowLeft />
+      <ChevronLeft aria-hidden />
     </button>
+  )
+}
+export function PageHeading({ children }: { children: ReactNode }) {
+  return (
+    <div className="page-heading">
+      <Back />
+      <h1>{children}</h1>
+    </div>
   )
 }
 export function Load({

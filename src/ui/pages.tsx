@@ -7,9 +7,10 @@ import { Back, Empty } from './shared.tsx'
 import { History, Shelf } from './collection.tsx'
 import { Search, Calendar } from './search.tsx'
 
+const Ask = import.meta.env.MODE !== 'sites' ? lazy(() => import('./ask.tsx')) : null
 const Center = import.meta.env.MODE === 'cloud' ? lazy(() => import('./center.tsx')) : null
 
-export function Pages({ page, id, params }: { page: string; id: number; params: URLSearchParams }) {
+export function Pages({ page, id, params, ai }: { ai?: boolean; page: string; id: number; params: URLSearchParams }) {
   if (page === 'my' && Center)
     return (
       <Suspense fallback={<p className="wrap">正在打开个人中心…</p>}>
@@ -34,8 +35,13 @@ export function Pages({ page, id, params }: { page: string; id: number; params: 
       return <Settings params={new URLSearchParams([['tab', 'rules'], ...params])} />
     case 'history':
       return <History />
+    case 'ask':
+      if (ai === undefined) return <p className="wrap">正在检查检索服务…</p>
+      if (Ask && ai)
+        return <Suspense fallback={<p className="wrap">正在打开 AI 检索…</p>}><Ask /></Suspense>
+      return <div className="wrap"><Empty title="AI 检索未启用"><a className="btn secondary" href="#/search">普通搜索</a></Empty></div>
     case 'search':
-      return <Search params={params} />
+      return <Search params={params} ai={ai} />
     case 'calendar':
       return <Calendar />
     default:

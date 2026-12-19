@@ -18,6 +18,8 @@ services:
       NODE_ENV: production
       KAZUMI_PUBLIC_ORIGIN: ${KAZUMI_PUBLIC_ORIGIN:?Set the public HTTPS origin}
       KAZUMI_CATALOG: ${KAZUMI_CATALOG:-official}
+      TMDB_READ_TOKEN: ${TMDB_READ_TOKEN:-}
+      FANART_API_KEY: ${FANART_API_KEY:-}
       DANDANAPI_APPID: ${DANDANAPI_APPID:-}
       DANDANAPI_KEY: ${DANDANAPI_KEY:-}
       KAZUMI_RUN_DIR: /run/kazumi

@@ -1,8 +1,10 @@
+import { dailyCatalog } from './daily.ts'
 import { bgmSync, metadata, remote, ServiceError, type DanmakuConfig, type Params } from './metadata.ts'
 import { documentRequest, fetchPublic, webdav, type Outbound } from './requests.ts'
 
+const daily = dailyCatalog()
 declare const KAZUMI_SHELL: string
-type Environment = DanmakuConfig & { ASSETS?: { fetch(request: Request): Promise<Response> } }
+type Environment = DanmakuConfig & { TMDB_READ_TOKEN?: string; FANART_API_KEY?: string; ASSETS?: { fetch(request: Request): Promise<Response> } }
 
 function json(value: unknown, status = 200) {
   return Response.json(value, {
@@ -71,6 +73,8 @@ async function api(request: Request, url: URL, env: Environment) {
     })
 
   switch (action) {
+    case 'daily':
+      return daily(env, remote)
     case 'capabilities':
       return { proxy: false, danmaku: !!(env.DANDANAPI_APPID && env.DANDANAPI_KEY) }
     case 'document':

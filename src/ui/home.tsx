@@ -1,24 +1,29 @@
+import mascot from './xiaoying.webp'
 import { cloud } from '../data/prefs.ts'
 import { useRef } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Info, Play, Shuffle, Sparkles, Star } from 'lucide-react'
 import { useView } from '../data/navigation.ts'
-import { index, films, shelf, days, nowDay, type Show } from '../data/model.ts'
+import { useDaily } from '../data/useDaily.ts'
+import { shelf, days, nowDay, type Show } from '../data/model.ts'
 import { useLibrary, usePrefs, watches } from '../data/store.ts'
 import { useData, useOnline } from '../data/request.ts'
 import { Chapter, Collect, Load, Poster, Rail, href, resumeLink } from './shared.tsx'
 
 function Spotlight() {
-  const [pos, set] = useView('film', 0)
+  const films = useDaily()
+  const [slideIndex, set] = useView('film', 0)
+  const pos = slideIndex % films.length
   const slide = (n: number) => set((i) => (i + n + films.length) % films.length)
   const film = films[pos]
-  const show = index.get(film.id)!
+  const show = film.show
+  const length = [...show.title].length
   const { privateMode, ratings } = usePrefs()
   const history = watches(useLibrary()).find((w) => !privateMode && w.show.id === show.id && !w.complete)
   const touch = useRef([0, 0])
   return (
     <section
       className="spotlight"
-      aria-label="本周精选"
+      aria-label="每日精选"
       onKeyDown={(e) => {
         if (e.target instanceof Element && e.target.closest('dialog')) return
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -36,22 +41,23 @@ function Spotlight() {
         if (Math.abs(x) > 55 && Math.abs(x) > Math.abs(y) * 1.6) slide(x < 0 ? 1 : -1)
       }}
     >
-      <a className="scene" href={href(show)} aria-label={show.title + ' 详情'} key={film.id}>
+      <a className="scene" href={href(show)} aria-label={show.title + ' 详情'} key={show.id}>
         <img
-          alt={show.title + ' 海报'}
-          src={show.cover}
-          onError={event => { event.currentTarget.hidden = true }}
+          alt={show.title + ' 剧照'}
+          src={film.image}
+          crossOrigin={film.duration ? undefined : 'anonymous'}
+          referrerPolicy="no-referrer"
           fetchPriority="high"
-          style={{ objectPosition: film.focus + '% center' }}
+          style={{ objectPosition: film.position ?? film.focus + '% center' }}
         />
       </a>
       <div className="eyeline">
         <Sparkles size={16} aria-hidden />
-        吉卜力精选
+        每日精选{film.section && ' · ' + film.section}
       </div>
       <div className="lead" aria-live="polite" aria-atomic="true">
-        <h1>
-          <a href={href(show)}>{film.title}</a>
+        <h1 className={length > 14 ? 'long' : length >= 8 ? 'medium' : undefined}>
+          <a href={href(show)}>{show.title}</a>
         </h1>
         <div className="facts">
           {ratings && !!show.score && (
@@ -64,14 +70,16 @@ function Spotlight() {
             </>
           )}
           {show.date.slice(0, 4)}
-          <i />
-          {film.duration} 分钟
-          <i />
-          宫崎骏
+          {film.duration ? <><i />{film.duration} 分钟<i />宫崎骏</> : (
+            <>
+              {show.kind && <><i />{show.kind}</>}
+              {show.eps > 0 && <><i />{show.eps} 集</>}
+            </>
+          )}
         </div>
-        <p>{film.line}</p>
+        <p>{show.summary?.replace(/\s+/g, ' ').trim()}</p>
         <div className="hero-controls">
-          <a className="btn primary" href={history ? resumeLink(history) : '#/play/' + film.id}>
+          <a className="btn primary" href={history ? resumeLink(history) : '#/play/' + show.id}>
             <Play fill="currentColor" />
             {history ? '继续观看' : '播放'}
           </a>
@@ -85,9 +93,9 @@ function Spotlight() {
         <div className="marks">
           {films.map((f, i) => (
             <button
-              key={f.id}
+              key={f.show.id}
               aria-current={i === pos}
-              aria-label={'精选 · ' + f.title}
+              aria-label={'精选 · ' + f.show.title}
               onClick={() => set(i)}
             >
               {String(i + 1).padStart(2, '0')}
@@ -106,7 +114,7 @@ function Spotlight() {
     </section>
   )
 }
-export function Home() {
+export function Home({ ai }: { ai?: boolean }) {
   const lib = useLibrary(),
     prefs = usePrefs()
   const [offset, change] = useView('offset', 0)
@@ -124,6 +132,12 @@ export function Home() {
   return (
     <div className="wrap discovery">
       <Spotlight />
+      {ai && <a className="ask-home" href="#/ask" aria-label="AI 找番">
+        <img src={mascot} alt="" />
+        <strong>AI 找番</strong>
+        <span>想看什么？来和小映聊聊</span>
+        <ChevronRight size={19} />
+      </a>}
       {!online && (
         <div className="row space offline-note">
           <span>设备已离线</span>

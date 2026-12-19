@@ -80,6 +80,19 @@ const subject = {
   score: 8.5,
   summary: '测试资料',
 }
+const title = '我心里危险的东西'
+const first = { ...subject, id: 394260, title, original: title, kind: 'TV', date: '2023-04-01' }
+const second = { ...first, id: 441795, title: title + ' 第二季', date: '2024-01-06' }
+const film = { ...first, id: 515869, title: '剧场版 ' + title, kind: '剧场版', date: '2026-02-13' }
+const searchRequests = []
+function searchFixture(query) {
+  searchRequests.push(query)
+  if (query.q === title && query.year === '2024') return { total: 1, items: [subject] }
+  if (query.q === '我内心的糟糕念头 S2') return { total: 2, items: [subject, second] }
+  if (query.q === title)
+    return { total: 22, items: query.offset ? [second, film] : [subject, first, second] }
+  return { total: 1, items: [subject] }
+}
 const rule = {
   name: '本机样例',
   api: '9',
@@ -103,6 +116,9 @@ const pageHTML = (url) =>
           ? '<video src="' + media + '/test.mp4"></video>'
           : episodeHTML
 const apiRequests = []
+let enableAsk = false
+let hasKey = false
+const askRequests = []
 const writes = [],
   uploads = []
 const devices = []
@@ -142,6 +158,7 @@ function fakeDAV(data) {
     ),
   }
 }
+let dailyFixture
 const [serve] = site.listeners('request')
 site.removeListener('request', serve)
 site.on('request', async (req, res) => {
@@ -157,6 +174,19 @@ site.on('request', async (req, res) => {
     throw error
   }
   const data = JSON.parse(raw)
+  if (action === 'ask' && data.op) {
+    if (data.op === 'test') {
+      assert.equal(data.baseURL, 'https://models.example.org/v1')
+      assert.equal(data.model, 'example/model')
+      assert.ok(data.key)
+      return res.end('{"elapsed":120}')
+    }
+    if (data.op === 'save') hasKey = !!data.key
+    if (data.op === 'delete') hasKey = false
+    res.setHeader('Content-Type', 'application/json')
+    return res.end(JSON.stringify({ configured: hasKey, model: 'example/model', baseURL: 'https://models.example.org/v1' }))
+  }
+  if (action === 'ask') askRequests.push(data)
   if (action === 'webdav' && data.op === 'write') uploads.push(data)
   if (action === 'bgm-sync' && data.operation === 'push') writes.push(data)
 
@@ -165,11 +195,19 @@ site.on('request', async (req, res) => {
     'bgm-sync': { name: '本机测试', items: [], total: 0 },
     calendar: [[], [], [], [], [], [], []],
     trending: [subject],
+    daily: action === 'daily' && dailyFixture ? dailyFixture(data) : [],
     catalog: [],
     detail: subject,
     relations: [],
-    search: { total: 1, items: [subject] },
-    capabilities: { danmaku: false },
+    search: action === 'search' ? searchFixture(data) : undefined,
+    capabilities: { danmaku: false, ai: enableAsk },
+    ask: data.question === title
+      ? { reply: '可以按季顺着看。', items: [{ show: first, source: first, evidence: 'E1' }], series: {
+        main: [{ show: first, season: 1 }, { show: second, season: 2 },
+          { show: { ...second, id: 999999, title: title + ' 第三季', date: '', eps: 0 }, season: 3 }],
+        extras: [{ ...first, id: 1000000, kind: '剧场版', title: '剧场版 ' + title }], seasonCount: 3,
+      } }
+      : { display: 'text', reply: '这一季更细腻。', items: [{ show: second, source: second, evidence: 'E1' }] },
     episodes: { total: 1, data: [{ id: 1, name: '测试', sort: 1, comment: 0 }] },
     comments: [
       {
@@ -330,6 +368,55 @@ async function testRoom(a, b) {
   await status('双浏览器房间、聊天、定位、播放、暂停')
 }
 
+async function testDaily({ page, go }) {
+  const day = 86400000
+  const midnight = Date.parse('2026-05-10T16:00:00Z')
+  await page.clock.install({ time: midnight - 50000 })
+  const banner = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 1920
+    c.height = 1080
+    const ctx = c.getContext('2d')
+    ctx.fillStyle = '#eee'
+    ctx.fillRect(0, 0, c.width, c.height)
+    ctx.fillStyle = '#333'
+    for (let x = 30; x < c.width; x += 60) ctx.fillRect(x, 200, 20, 660)
+    return c.toDataURL()
+  })
+  const requests = []
+  dailyFixture = body => {
+    assert.deepEqual(Object.keys(body), ['day'])
+    requests.push(body.day)
+    const rows = Array.from({ length: 14 }, (_, i) => ({
+      show: { id: 880000 + i, date: '2026-05-01', title: '测试每日精选的长标题和手机布局第' + i + '部',
+        original: '', cover: '', kind: 'TV', eps: 12, score: 8.1, tags: ['机战'], summary: '这是一段剧情简介。'.repeat(30) },
+      image: banner, section: ['当季焦点', '近期佳作', '经典必看', '猜你喜欢', '遗珠推荐'][i % 5],
+    }))
+    return rows
+  }
+  await go('home')
+  const selected = () => page.locator('.marks button').evaluateAll(list => list.map(b => b.getAttribute('aria-label')))
+  await page.locator('.lead h1.long').waitFor()
+  const ids = await selected()
+  assert.equal(ids.length, 5)
+  assert.equal(new Set(ids).size, 5)
+  assert.match(await page.locator('.scene').getAttribute('href'), /^#\/show\/88/)
+  assert.equal(await page.locator('.lead .primary').getAttribute('href'),
+    (await page.locator('.scene').getAttribute('href')).replace('show', 'play'))
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width)
+  await page.locator('.marks button').nth(1).click()
+  await page.locator('.marks button[aria-current=true]').filter({ hasText: '02' }).waitFor()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('.lead h1.long').waitFor()
+  assert.deepEqual(await selected(), ids)
+  await page.clock.fastForward(60000)
+  await page.waitForFunction(prev => !prev.includes(document.querySelector('.marks button')?.getAttribute('aria-label')), ids)
+  assert.equal(requests.at(-1), Math.floor((midnight + 8 * 3600000) / day))
+  assert.equal(requests.at(-1) - requests[0], 1)
+  dailyFixture = undefined
+  await status('每日精选 · 长标题、播放入口、刷新和北京时间跨天')
+}
+
 async function testLayout(t) {
   const { go, page } = t
   const sizes = [
@@ -374,6 +461,181 @@ async function testLayout(t) {
     }
   }
   await status('十个页面在手机、小屏横屏、平板与桌面间切换，无整页横向溢出')
+}
+async function testSearchScroll({ page, go }) {
+  await go('shelf')
+  await visible(page, '.shelf-item')
+  const field = page.locator('.quick-search input')
+  const position = () => page.evaluate(() => window.scrollY)
+  await page.evaluate(() => window.scrollTo(0, 700))
+  await page.waitForFunction(() => window.scrollY === 700)
+  for (const shortcut of [false, true]) {
+    if (shortcut) await page.keyboard.press('/')
+    else {
+      const box = await field.boundingBox()
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    assert(await field.evaluate(el => el === document.activeElement))
+    await page.keyboard.type('film', { delay: 30 })
+    await page.keyboard.insertText('千寻')
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.equal(await position(), 700)
+    await field.blur()
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop), '0px')
+  }
+  await status('点击或按 / 聚焦顶部搜索框并连续输入时，页面保持原位')
+}
+async function testAsk({ page, go }) {
+  async function checkPrompts(panel) {
+    const prompts = panel.locator('.ask-prompts')
+    await prompts.waitFor()
+    const row = await prompts.boundingBox()
+    const form = await panel.locator('.ask-compose form').boundingBox()
+    assert.ok(row.y + row.height <= form.y && Math.abs(row.x - form.x) < 1)
+    assert.ok(Math.abs(row.width - form.width) < 1)
+  }
+  enableAsk = true
+  hasKey = false
+  askRequests.length = 0
+  try {
+    await go('home')
+    await page.locator('.ask-home').click()
+    await page.locator('.ask-setup a').click()
+    const secret = 'sk-' + 'fixture'.repeat(4)
+    const input = page.locator('#ai-key')
+    await input.fill(secret)
+    await button(page, '测试连接').click()
+    await page.getByText(/连接成功.*120 ms/).waitFor()
+    assert.equal(hasKey, false)
+    await button(page, '保存设置').click()
+    await button(page, '移除配置').waitFor()
+    assert.equal(await input.inputValue(), '')
+    assert.equal(await page.evaluate(key => JSON.stringify([localStorage, sessionStorage]).includes(key), secret), false)
+    await page.locator('.ai-controls a').click()
+    await page.locator('.ask-intro').waitFor()
+    assert.equal(askRequests.length, 0)
+    const room = page.locator('.ask-room')
+    await room.locator('input').fill(title)
+    await room.locator('input').press('Enter')
+    await checkPrompts(room)
+    askRequests.length = 0
+    await go('search')
+    const field = page.locator('#query')
+    const toggle = page.getByRole('switch', { name: 'AI 检索' })
+    await field.fill(title)
+    await toggle.click()
+    await field.press('Enter')
+    const panel = page.locator('.ask-inline')
+    const series = page.locator('.series-feature')
+    const guide = panel.locator('.ask-series')
+    await guide.waitFor()
+    await checkPrompts(panel)
+    assert.match(await guide.locator('header').innerText(), /正篇 3 季.*已开播 2 季/)
+    assert.deepEqual(await guide.locator(':scope > .ask-season-grid .ask-name').evaluateAll(
+      list => list.map(a => a.hash)), ['#/show/' + first.id, '#/show/' + second.id, '#/show/999999'])
+    assert.equal(await guide.locator('a[href^="#/play/"]').count(), 3)
+    assert.equal(await guide.locator('a[href="#/play/999999"]').count(), 0)
+    assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await series.waitFor()
+    assert.equal(askRequests.length, 1)
+    assert.equal(askRequests[0].question, title)
+    assert.ok(await page.evaluate(() => document.querySelector('.ask-inline').getBoundingClientRect().bottom <=
+      document.querySelector('.series-feature').getBoundingClientRect().top))
+    await series.locator('.season-links button').last().click()
+    await button(page, '加载更多').click()
+    const original = await series.locator('h2 a').textContent()
+    await panel.locator('input').fill('第二季好看吗？')
+    await panel.locator('input').press('Enter')
+    const reply = panel.locator('.ask-reply').nth(1)
+    await reply.getByText('这一季更细腻。').waitFor()
+    assert.equal(await reply.locator('a, details, .ask-cards, .ask-series').count(), 0)
+    assert.equal(askRequests[1].history[0].items[0].id, second.id)
+    assert.equal(await series.locator('h2 a').textContent(), original)
+    await panel.locator('header button').click()
+    await toggle.click()
+    assert.equal(await panel.count(), 0)
+    assert.deepEqual(await page.locator('.search-page .poster h3').allTextContents(), [subject.title])
+    await field.fill('冰菓')
+    await field.press('Enter')
+    await page.waitForFunction(() => location.hash.includes(encodeURIComponent('冰菓')))
+    assert.equal(askRequests.length, 2)
+    await status('AI 栏追问、折叠和关闭保留系列整理、手动选季和展开结果，普通搜索不调用模型')
+  } finally {
+    enableAsk = false
+  }
+}
+async function testSearchResults({ page, go }) {
+  searchRequests.length = 0
+  const requests = searchRequests
+  await go('search?q=' + encodeURIComponent('我内心的糟糕念头 S2'))
+  const links = page.locator('.season-links button')
+  await links.first().waitFor()
+  assert.equal(requests[0].q, title)
+  assert.equal(requests[0].limit, 20)
+  const feature = page.locator('.series-feature')
+  async function checkSeason(show) {
+    assert.equal(await feature.locator('.season-links [aria-pressed="true"]').getAttribute('title'), show.title)
+    assert.equal(await feature.locator('h2 a').textContent(), show.title)
+    assert.equal(await feature.locator('.series-art').getAttribute('href'), '#/show/' + show.id)
+    assert.equal(await feature.locator('.hero-controls .primary').getAttribute('href'), '#/play/' + show.id)
+    assert.equal(await feature.locator('.hero-controls .secondary').getAttribute('href'), '#/show/' + show.id)
+    assert((await feature.locator('.heart').getAttribute('aria-label')).startsWith(show.title + ' · '))
+  }
+  await checkSeason(second)
+  assert.equal(await feature.locator('.season-cover').count(), 2)
+  await feature.locator('.season-cover.left button').click({ position: { x: 12, y: 52 } })
+  await checkSeason(first)
+  await links.last().click()
+  await checkSeason(second)
+  const posters = page.locator('.search-page .poster h3')
+  assert.equal(await posters.count(), 0)
+  assert.equal(await page.getByRole('group', { name: '匹配范围' }).count(), 0)
+  assert.equal(await button(page, '按原词搜索').count(), 0)
+  assert.equal(requests.length, 1)
+  await button(page, '加载更多').click()
+  assert.deepEqual(await posters.allTextContents(), [subject.title])
+  assert.equal(requests.length, 1)
+  await button(page, '加载更多').click()
+  await page.locator('.poster a[href="#/show/515869"]').waitFor()
+  assert.equal(requests.at(-1).offset, 20)
+  assert.deepEqual(await posters.allTextContents(), [film.title, subject.title])
+  assert.equal(await button(page, '加载更多').count(), 0)
+  await pick(page, '番剧排序', '已加载 · 最早')
+  assert.deepEqual(await posters.allTextContents(), [film.title, subject.title])
+  await pick(page, '作品类型', '剧场版')
+  assert.deepEqual(await posters.allTextContents(), [film.title])
+  assert.equal(await feature.count(), 0)
+  await button(page, '重置筛选').click()
+  await links.first().click()
+  await feature.locator('.hero-controls .secondary').click()
+  await page.waitForFunction(() => location.hash === '#/show/394260')
+  await page.goBack()
+  await page.locator('.poster a[href="#/show/515869"]').waitFor()
+  assert.deepEqual(await posters.allTextContents(), [film.title, subject.title])
+  await checkSeason(first)
+  await button(page, '筛选').click()
+  await pick(page, '最低分', '8')
+  await pick(page, '最高分', '6')
+  await page.waitForFunction(() => document.querySelector('[aria-label="最低分"]').textContent === '不限')
+  await page.locator('.season-links').waitFor()
+  assert.equal(requests.at(-1).maxScore, '6')
+  assert(!requests.at(-1).minScore)
+  assert.equal(await posters.count(), 0)
+  await pick(page, '年份', '2024')
+  await links.first().waitFor({ state: 'detached' })
+  await page.locator('.search-page .poster a[href="#/show/441795"]').waitFor()
+  assert.deepEqual(requests.slice(-2).map(r => r.q), [title, '我内心的糟糕念头 S2'])
+  assert.deepEqual(await posters.allTextContents(), [second.title])
+  const count = requests.length
+  await button(page, '加载更多').click()
+  assert.deepEqual(await posters.allTextContents(), [second.title, subject.title])
+  assert.equal(requests.length, count)
+  assert.equal(await button(page, '加载更多').count(), 0)
+  await go('search?q=unmatched')
+  await page.getByRole('heading', { name: '“unmatched”的搜索结果' }).waitFor()
+  await page.locator('.search-page .poster a[href="#/show/311"]').waitFor()
+  assert.deepEqual(await posters.allTextContents(), [subject.title])
+  await status('系列切季、片名优先、展开后分页、筛选与返回、别名无匹配时自动补查')
 }
 async function testShelf(t) {
   const { page, go } = t
@@ -437,6 +699,10 @@ async function testShelf(t) {
     await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
     'rgb(24, 24, 27)',
   )
+  await button(page, '简约直角').click()
+  assert.equal(await page.locator('html').getAttribute('data-appearance'), 'minimal')
+  await button(page, '柔和圆角').click()
+  await button(page, '薄荷').click()
   await pick(page, '主题', '浅色')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light')
@@ -444,12 +710,15 @@ async function testShelf(t) {
     await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
     'rgb(252, 251, 247)',
   )
+  assert.equal(await button(page, '柔和圆角').getAttribute('aria-pressed'), 'true')
+  assert.equal(await button(page, '薄荷').getAttribute('aria-pressed'), 'true')
   await page.getByRole('link', { name: '缓存与隐私' }).click()
   await page.getByRole('switch', { name: /^无痕观看/ }).check()
   await go('search?q=private')
   await page.waitForFunction(() => document.querySelector('#query')?.value === 'private')
   await localVideo(t)
   await seek(page, 6)
+  await checkProgressColor(page, '#79d2b6')
   await go('shelf')
   await link.waitFor()
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('kazumi:search'))), [
@@ -756,15 +1025,115 @@ async function testTimelineOptions(t) {
   await status('高能进度条与预览图独立切换、时间提示和偏好持久化')
 }
 
+async function checkProgressColor(page, color) {
+  const slider = page.getByRole('slider', { name: '播放进度' })
+  const [thumb, fill] = await slider.evaluate(el => {
+    const css = getComputedStyle(el)
+    return ['--knob-art', '--slider-fill'].map(key => css.getPropertyValue(key).trim())
+  })
+  assert.equal(thumb, color)
+  assert(fill.includes(color))
+}
+
+async function testPlayerReturn({ page, go }) {
+  await go('play/311?ep=0')
+  const files = ['first.mp4', 'second.mp4'].map(name => ({ name, mimeType: 'video/mp4', buffer: readFileSync(clip) }))
+  await page.locator('.manual input[type=file]').setInputFiles(files)
+  await ready(page)
+  const bar = page.locator('.control-line')
+  const bottomNext = button(bar, '下一集')
+  const centerNext = button(page.locator('.transport'), '下一集')
+  const compact = await page.locator('.stage').evaluate(el => el.clientWidth <= 640)
+  assert.equal(await bottomNext.isVisible(), !compact)
+  assert.ok(await centerNext.isEnabled())
+  if (compact) await centerNext.click()
+  else {
+    await button(bar, '开始播放').click()
+    await button(bar, '暂停播放').waitFor()
+    assert.ok(await bottomNext.evaluate(el => el.previousElementSibling.matches('.mini-play') &&
+      el.nextElementSibling.nextElementSibling.matches('.volume-slider')))
+    await bottomNext.click()
+  }
+  await page.locator('.watch-episode').filter({ hasText: 'second.mp4' }).waitFor()
+  await ready(page)
+  assert.ok(await centerNext.isDisabled())
+  if (!compact) assert.ok(await bottomNext.isDisabled())
+  await seek(page, 8)
+  const restored = async () => {
+    await page.waitForFunction(() => {
+      const v = document.querySelector('video')
+      return location.hash === '#/play/311?ep=0' && v?.paused && Math.abs(v.currentTime - 8) < 0.3
+    })
+    assert.equal(await page.locator('.watch-episode').textContent(), 'second.mp4')
+  }
+  await page.getByRole('link', { name: '播放器偏好' }).click()
+  const back = button(page, '返回播放页')
+  await back.waitFor()
+  assert.equal(await back.innerText(), '')
+  assert(await page.locator('.settings .page-heading .back svg').isVisible())
+  const size = await page.evaluate(() => history.length)
+  for (const tab of ['外观与首页', '视频源', '缓存与隐私']) {
+    await page.getByRole('link', { name: tab, exact: true }).click()
+    assert(await back.isVisible())
+  }
+  assert.equal(await page.evaluate(() => history.length), size)
+  await page.locator('.settings .option[href="#/downloads"]').click()
+  await button(page, '返回').click()
+  await back.click()
+  await restored()
+  await page.locator('.watch-top [href="#/downloads"]').click()
+  await back.click()
+  await restored()
+  await page.getByRole('link', { name: '播放器偏好' }).click()
+  await page.getByRole('link', { name: '字幕与弹幕' }).click()
+  await page.goBack()
+  await restored()
+  await status('切换设置分类、缓存列表和浏览器返回均保留实际分集、进度与暂停状态')
+}
+
 async function testControls(t) {
   const { page } = t
   await localVideo(t)
   await seek(page, 4)
+  await checkProgressColor(page, '#ce3027')
+  const feedback = page.locator('.playback-feedback')
+  const expectRate = rate => page.waitForFunction(expected =>
+    document.querySelector('video').playbackRate === expected &&
+    document.querySelector('.quick-speed')?.textContent === expected + '×', rate)
   await page.evaluate(() => document.activeElement.blur())
   await page.keyboard.press('ArrowRight')
   await page.waitForFunction(() => Math.abs(document.querySelector('video').currentTime - 14) < 0.3)
   await page.keyboard.press('ArrowLeft')
   await page.waitForFunction(() => Math.abs(document.querySelector('video').currentTime - 4) < 0.3)
+  assert.equal(await feedback.getAttribute('aria-label'), '快退')
+  assert.equal(await feedback.textContent(), '10秒')
+  const video = page.locator('video')
+  await page.keyboard.press('BracketRight')
+  await expectRate(1.25)
+  await video.evaluate(async v => {
+    await v.play()
+    v.addEventListener('seeking', () => { v.dataset.jumped = 'yes' }, { once: true })
+  })
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.down(key)
+    await page.keyboard.down(key)
+    await expectRate(2)
+    await page.keyboard.down(key)
+    assert.equal(await feedback.textContent(), '2×')
+    assert.equal(await feedback.getAttribute('data-rewind'), 'false')
+    assert(await feedback.locator('svg').isVisible())
+    if (key === 'ArrowLeft') {
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await expectRate(1.25)
+    }
+    await page.keyboard.up(key)
+    await feedback.waitFor({ state: 'detached' })
+    await expectRate(1.25)
+    assert.equal(await video.getAttribute('data-jumped'), null)
+  }
+  await video.evaluate(v => v.pause())
+  await page.keyboard.press('BracketLeft')
+  await seek(page, 4)
   const box = await page.locator('.gesture-pad').boundingBox()
   if (page.viewportSize().width < 520) {
     await page.touchscreen.tap(Math.round(box.x + box.width * 0.84), Math.round(box.y + box.height * 0.49))
@@ -780,12 +1149,14 @@ async function testControls(t) {
   await page.evaluate(() => document.querySelector('video').play())
   await page.mouse.move(box.x + box.width * 0.14, box.y + box.height * 0.45)
   await page.mouse.down()
-  await page.waitForFunction(() => document.querySelector('video').playbackRate === 2)
+  await expectRate(2)
+  assert.equal(await feedback.textContent(), '2×')
   await page.mouse.up()
-  await page.waitForFunction(() => document.querySelector('video').playbackRate === 1)
+  await feedback.waitFor({ state: 'detached' })
+  await expectRate(1)
   await page.locator('video').evaluate((v) => v.pause())
   await status(
-    '键盘快进、横滑定位、长按倍速与释放' + (page.viewportSize().width < 520 ? '、手机双击跳转' : ''),
+    '左右键短按跳转、长按倍速、松键与失焦恢复、横滑定位和手势倍速' + (page.viewportSize().width < 520 ? '、手机双击跳转' : ''),
   )
 }
 
@@ -1109,12 +1480,17 @@ async function run(engine) {
         await testRoom(a, b)
         await b.ctx.close()
       })
+    await test(testDaily)
     await test(testLayout)
+    await test(testSearchScroll, desktop)
+    await test(testSearchResults)
+    await test(testAsk)
     await test(testShelf)
     await test(testSync)
     await test(testOriginal)
     await test(testPresetSources)
     await test(testSource)
+    await test(testPlayerReturn)
     await test(testControls)
     await test(testNotes)
     await test(testOverlays)

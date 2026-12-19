@@ -1,20 +1,42 @@
 import { Picker } from './picker.tsx'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, useContext, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Camera,
-  ChevronLeft,
   ChevronRight,
   Search as Lens,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
 import { useView } from '../data/navigation.ts'
-import { days, genres, localSearch, nowDay, prettyTime, type Show } from '../data/model.ts'
+import { days, genres, nowDay, prettyTime, type Show } from '../data/model.ts'
 import { remember, setRecent, useLibrary, usePrefs, useRecent } from '../data/store.ts'
 import { message, useData } from '../data/request.ts'
-import { Empty, Load, Modal, Poster, go } from './shared.tsx'
+import { PageHeading, Empty, Load, Modal, Poster, go } from './shared.tsx'
 
+const Ask = import.meta.env.MODE !== 'sites' ? lazy(() => import('./ask.tsx')) : null
+export const SearchMode = createContext<{
+  active: boolean
+  toggle: () => void
+  launch: (term: string) => void
+  pending: string
+  consume: () => void
+} | null>(null)
+
+export function SearchSwitch() {
+  const mode = useContext(SearchMode)
+  if (!mode) return null
+  return <button className="ask-switch" type="button" role="switch" aria-label="AI 检索"
+    aria-checked={mode.active} title="AI 检索 · 将搜索词发送给你设置的模型" onClick={e => {
+      e.stopPropagation()
+      mode.toggle()
+    }}>
+    <Sparkles size={15} />AI<span> 检索</span><i aria-hidden />
+  </button>
+}
+
+const Results = lazy(() => import('./results.tsx'))
 const compactSearch = matchMedia('(max-width: 910px)')
 function onResize(update: () => void) {
   compactSearch.addEventListener('change', update)
@@ -107,15 +129,19 @@ const years = Array.from(
   { length: new Date().getFullYear() - 1957 },
   (_, i) => new Date().getFullYear() + 1 - i,
 )
-export function Search({ params }: { params: URLSearchParams }) {
+export function Search({ params, ai }: { ai?: boolean; params: URLSearchParams }) {
   const compact = useCompactSearch()
+  const mode = useContext(SearchMode)
   const term = params.get('q') || ''
   const [q, set] = useState(term),
     [trace, scan] = useState(params.has('trace')),
     [advanced, filter] = useView('advanced', false)
   const [tags, tag] = useView('tags', params.get('tag') ? [params.get('tag')!] : [])
-  const [sort, order] = useView('sort', params.get('sort') || (term ? 'match' : 'heat')),
-    [page, paginate] = useView('page', 0)
+  const [sort, order] = useView('sort', params.get('sort') || (term ? 'match' : 'heat'))
+  const [kind, setKind] = useView('kind', '')
+  const [kinds, setKinds] = useState<string[]>([])
+  const types = new Set(['TV', '剧场版', 'WEB', 'OVA', ...kinds])
+  if (kind) types.add(kind)
   const [facets, setFacets] = useView<Record<string, string>>('filters', {})
   const input = useRef<HTMLInputElement>(null)
   const recent = useRecent(),
@@ -128,25 +154,12 @@ export function Search({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     scan(fromCamera)
   }, [fromCamera])
-  const subset =
-    term && !page && !tags.length && !Object.values(facets).some(Boolean) ? localSearch(term) : []
-  const result = useData<{ total: number; items: Show[] }>('search', {
-    q: term,
-    tags,
-    sort,
-    offset: page * 24,
-    ...facets,
-  })
-  const rows = new Map<number, Show>()
-  for (const s of subset) rows.set(s.id, s)
-  for (const s of result.data?.items || []) rows.set(s.id, s)
   const find = (v: string) => {
     const query = v.trim()
     if (query) remember(query)
-    if (!term && query && !params.has('sort') && sort === 'heat') order('match')
-    go('#/search?q=' + encodeURIComponent(query))
+    if (mode?.active && query) mode.launch(query)
+    else go('#/search?q=' + encodeURIComponent(query))
     set(query)
-    paginate(0)
     input.current?.blur()
   }
   const criteria = [
@@ -157,13 +170,41 @@ export function Search({ params }: { params: URLSearchParams }) {
     ['minRank', '排名从', [1, 10, 50, 100, 200, 500, 1000]],
     ['maxRank', '排名至', [10, 50, 100, 200, 500, 1000, 3000]],
   ] as const
+  const active = criteria.filter(([key]) => facets[key])
+  const reset = () => { tag([]); setFacets({}); setKind('') }
+  function changeFacet(key: string, value: string) {
+    const next = { ...facets, [key]: value }
+    for (const field of ['Score', 'Rank']) {
+      const min = 'min' + field, max = 'max' + field
+      if (next[min] && next[max] && Number(next[min]) > Number(next[max]))
+        delete next[key === min ? max : min]
+    }
+    setFacets(next)
+  }
+  const controls = (
+    <div className="row search-controls">
+      {!compact && <button className="icon" aria-label="以图搜番" title="以图搜番" onClick={() => scan(true)}>
+        <Camera size={19} />
+      </button>}
+      <button className="subtle" aria-expanded={advanced} onClick={() => filter(!advanced)}>
+        <SlidersHorizontal size={17} />
+        筛选{active.length + tags.length + Number(!!kind) || ''}
+      </button>
+      <Picker label="作品类型" value={kind}
+        options={[['', '全部类型'], ...[...types].map(k => [k, k] as const)]}
+        onChange={setKind} />
+      <Picker label="番剧排序" value={sort}
+        options={[['match', '按相关度'], ['heat', '按热度'], ['rank', '按排名'], ['score', '按评分'],
+          ['new', '已加载 · 最新'], ['old', '已加载 · 最早']]}
+        onChange={order} />
+    </div>
+  )
   return (
     <div className="wrap search-page">
       <div className="row space search-title">
-        <h1>{term ? '“' + term + '”的搜索结果' : '搜索番剧'}</h1>
-        {!compact && (
-          <button className="subtle" onClick={() => scan(true)}><Camera size={19} />以图搜番</button>
-        )}
+        <PageHeading>{term ? '“' + term + '”的搜索结果' : '搜索番剧'}</PageHeading>
+        {compact && ai && <SearchSwitch />}
+        {!compact && controls}
       </div>
       {compact && <form
         className="search-main"
@@ -216,40 +257,27 @@ export function Search({ params }: { params: URLSearchParams }) {
           </button>
         </div>
       )}
-      <div className="filters catalog-filters">
+      {compact && controls}
+      {(!term || advanced) && <div className="filters catalog-filters">
         <div className="genres">
           <button
             aria-pressed={!tags.length}
-            onClick={() => {
-              tag([])
-              paginate(0)
-            }}
+            onClick={() => tag([])}
           >
             全部
           </button>
           {[...new Set([...tags, ...genres, '热血', '治愈', '搞笑', '音乐', '推理', '剧场版'])].map((g) => (
             <button
               key={g}
+              disabled={tags.length >= 8 && !tags.includes(g)}
               aria-pressed={tags.includes(g)}
-              onClick={() => {
-                tag(tags.includes(g) ? tags.filter((v) => v !== g) : [...tags, g])
-                paginate(0)
-              }}
+              onClick={() => tag(tags.includes(g) ? tags.filter((v) => v !== g) : [...tags, g])}
             >
               {g}
             </button>
           ))}
         </div>
-        <div className="row">
-          <button className="subtle" aria-expanded={advanced} onClick={() => filter(!advanced)}>
-            <SlidersHorizontal size={17} />
-            筛选{Object.values(facets).filter(Boolean).length || ''}
-          </button>
-          <Picker label="番剧排序" value={sort}
-            options={[['heat', '按热度'], ['rank', '按排名'], ['score', '按评分'], ['match', '按相关度']]}
-            onChange={value => { order(value); paginate(0) }} />
-        </div>
-      </div>
+      </div>}
       {advanced && (
         <div className="advanced">
           {criteria.map(([key, title, options]) => (
@@ -257,61 +285,29 @@ export function Search({ params }: { params: URLSearchParams }) {
               {title}
               <Picker label={title} value={facets[key] || ''}
                 options={[['', '不限'], ...options.map(n => [String(n), key === 'day' ? '周' + days[n - 1] : String(n)] as const)]}
-                onChange={value => {
-                  setFacets({ ...facets, [key]: value })
-                  paginate(0)
-                }} />
+                onChange={value => changeFacet(key, value)} />
             </label>
           ))}
-          <button
-            className="link"
-            onClick={() => {
-              setFacets({})
-              tag([])
-              paginate(0)
-            }}
-          >
-            重置
-          </button>
         </div>
       )}
-      {rows.size > 0 && (
-        <div className="poster-grid">
-          {[...rows.values()].map((s) => (
-            <Poster key={s.id} show={s} />
+      {(!!active.length || !!tags.length || kind) && (
+        <div className="search-applied">
+          {tags.map(t => <button key={t} onClick={() => tag(tags.filter(v => v !== t))}>{t}<X size={14} /></button>)}
+          {active.map(([key, title]) => (
+            <button key={key} onClick={() => changeFacet(key, '')}>
+              {key === 'day' ? '周' + days[Number(facets[key]) - 1] : title + ' ' + facets[key]}<X size={14} />
+            </button>
           ))}
+          {kind && <button onClick={() => setKind('')}>{kind}<X size={14} /></button>}
+          <button className="link" onClick={reset}>重置筛选</button>
         </div>
       )}
-      <Load {...result}>
-        {!rows.size && <Empty title="没有找到番剧">试试其他片名或移除筛选条件</Empty>}
-        {(page > 0 || (result.data?.total || 0) > 24) && (
-          <nav className="paginator">
-            <button
-              className="icon"
-              disabled={!page}
-              aria-label="上一页"
-              onClick={() => {
-                paginate(page - 1)
-                scrollTo(0, 0)
-              }}
-            >
-              <ChevronLeft />
-            </button>
-            第 {page + 1} 页
-            <button
-              className="icon"
-              aria-label="下一页"
-              disabled={(page + 1) * 24 >= (result.data?.total ?? 0) || !result.data?.items.length}
-              onClick={() => {
-                paginate(page + 1)
-                scrollTo(0, 0)
-              }}
-            >
-              <ChevronRight />
-            </button>
-          </nav>
-        )}
-      </Load>
+      {Ask && term && mode?.active && <Suspense fallback={null}>
+        <Ask term={term} />
+      </Suspense>}
+      <Suspense fallback={<Load loading />}>
+        <Results term={term} sort={sort} tags={tags} facets={facets} kind={kind} setKind={setKind} setKinds={setKinds} />
+      </Suspense>
       {trace && <Trace close={() => scan(false)} />}
     </div>
   )
@@ -340,7 +336,7 @@ export function Calendar() {
   return (
     <div className="wrap">
       <div className="page-title">
-        <h1>放送时间表</h1>
+        <PageHeading>放送时间表</PageHeading>
         <Picker label="季度" value={season} onChange={select} options={[
           ['', '本季新番'],
           ...years.slice(1, 27)

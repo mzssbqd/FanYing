@@ -44,6 +44,25 @@ import { Upscale } from './upscale.tsx'
 import { PlayingOptions, External, DownloadDialog } from './actions.tsx'
 import { confirmAction, Modal } from '../ui/shared.tsx'
 import { SpeedControl, videoLevels } from '../ui/options.tsx'
+function PlaybackFeedback({ info }: { info: ReturnType<typeof useInteraction>['info'] }) {
+  if (typeof info === 'string') return <output className="hud">{info}</output>
+  const rewind = 'seek' in info && info.seek < 0
+  const label = 'rate' in info ? '播放倍速' : rewind ? '快退' : '快进'
+  return (
+    <output className="playback-feedback" aria-label={label} data-rewind={rewind} data-seek={'seek' in info}>
+      <svg viewBox="0 0 42 22" aria-hidden="true">
+        {[0, 13, 26].map(x => (
+          <path key={x} transform={`translate(${x} 0)`} d="M0 1h7l9 10-9 10H0l9-10Z" />
+        ))}
+      </svg>
+      <strong>
+        {'rate' in info ? info.rate : Math.abs(info.seek)}
+        <small>{'rate' in info ? '×' : '秒'}</small>
+      </strong>
+    </output>
+  )
+}
+
 type StageProps = {
   video: VideoRef
   tracks: ReturnType<typeof useCaptions>
@@ -149,6 +168,11 @@ export function Stage({
   const [previewing, preview] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const visible = choosing || ui.show || !!dialog || previewing
+  const nextButton = (
+    <button aria-label="下一集" title={hint('next')} className="icon next-episode" disabled={!next} onClick={next}>
+      <SkipForward fill="currentColor" />
+    </button>
+  )
   const relay =
     canRelay &&
     !!pick &&
@@ -279,11 +303,11 @@ export function Stage({
             <div className="gesture-pad" {...ui.gestures} />
             {p.debug && (
               <div className="debug">
-                {s.dimensions} · {media.via} · {p.speed}× ·{' '}
+                {s.dimensions} · {media.via} · {s.rate}× ·{' '}
                 {p.resolution === 'off' ? '原画' : 'Anime4K ' + p.resolution}
               </div>
             )}
-            {ui.info && <output className="hud">{ui.info}</output>}
+            {ui.info && <PlaybackFeedback info={ui.info} />}
             {visible && (
               <>
                 <div className="stage-top">
@@ -307,9 +331,7 @@ export function Stage({
                     >
                       {s.paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}
                     </button>
-                    <button aria-label="下一集" title={hint('next')} className="icon" disabled={!next} onClick={next}>
-                      <SkipForward fill="currentColor" />
-                    </button>
+                    {nextButton}
                   </div>
                 )}
                 <div className="control-bar">
@@ -326,6 +348,7 @@ export function Stage({
                     >
                       {s.paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}
                     </button>
+                    {nextButton}
                     <button
                       className="icon"
                       title={hint('mute')}
@@ -361,7 +384,7 @@ export function Stage({
                       <Picker quick="quality" label="切换画质" value={s.quality} onOpenChange={setChoosing}
                         options={videoLevels(s.qualities)} onChange={s.changeLevel} />
                     )}
-                    <SpeedControl onOpenChange={setChoosing} />
+                    <SpeedControl rate={s.rate} onOpenChange={setChoosing} />
                     <button className="icon" aria-label="播放设置" onClick={() => showDialog('播放设置')}>
                       <Settings />
                     </button>

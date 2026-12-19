@@ -1,6 +1,6 @@
 import { siteName, siteTitle } from '../data/brand.ts'
 import { cloud, hosted } from '../data/prefs.ts'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   ChevronRight,
   ChevronDown,
@@ -11,8 +11,9 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
-import { type Show, episodeKinds, index, sourceTitle, watchKey } from '../data/model.ts'
+import { type Show, episodeKinds, index, sourceTitle } from '../data/model.ts'
 import { getLibrary, getPrefs, getRules, useLibrary, watches, usePrefs } from '../data/store.ts'
+import { useView } from '../data/navigation.ts'
 import { useData, message } from '../data/request.ts'
 import { type Match, type Rule } from '../rules/engine.ts'
 import { Back, Load, Tabs, Favorite, Collect, href, Modal } from '../ui/shared.tsx'
@@ -23,6 +24,7 @@ import {
   fromRule,
   fromSaved,
   episodeAt,
+  entryAt,
   prepareMedia,
   standalone,
   startTime,
@@ -34,7 +36,7 @@ import { Together, type LiveNote, type RoomSession } from './together.tsx'
 import { useCaptions, DanmakuList } from './overlay.tsx'
 import { Stage } from './stage.tsx'
 import type { Playback, ScreenVideo } from './playback.ts'
-import { episodeTarget } from './episode.ts'
+import { episodeKey, mainEpisodeIndex } from './episode.ts'
 import {
   addressKey, adjacentEpisode, alternateChoices, alternateSources, deadline, extraEpisode, firstEpisode, matchingSources,
   playbackBudget, roadChoices, unlabelledMovie, type SourceResults,
@@ -130,6 +132,21 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
     const timer = setTimeout(() => display(undefined), 5000)
     return () => clearTimeout(timer)
   }, [note])
+  // Keep the selected episode and source in this tab only. The URL can still name the first episode.
+  const [resumePoint] = useView('playback', useRef<{ pick: Pick; show: Show; playing?: boolean } | null>(null))
+  const [returning] = useState(() => resumePoint.current)
+  useLayoutEffect(() => {
+    const video = stage.current
+    return () => {
+      if (!pick || !show) return
+      const ready = media && video && video.readyState >= 1
+      resumePoint.current = {
+        pick: { ...pick, time: ready ? video.currentTime : pick.time },
+        show,
+        playing: ready ? !video.paused : undefined,
+      }
+    }
+  }, [pick, show, media, resumePoint])
   const started = useRef(false)
   useEffect(() => {
     if (show) document.title = show.title + ' · ' + (media?.entry.label || '播放') + ' · ' + siteName
@@ -186,7 +203,7 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
     fail('')
     return controller.signal
   }
-  function choose(value: Pick, item = show, preferred?: Pick, budget = playbackBudget()) {
+  function choose(value: Pick, item = show, preferred?: Pick, budget = playbackBudget(), playing?: boolean) {
     const choices = roadChoices(value, preferred?.channel === value.channel ? preferred.road : value.road)
     const attempted = new Set<string>()
     const special =
@@ -318,7 +335,7 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
       }
     }
     // If resolution fails, the next line must still resume at the original position.
-    return tryRoad(0, item && episodeAt(value) ? startTime(item, value) : value.time)
+    return tryRoad(0, item && episodeAt(value) ? startTime(item, value) : value.time, playing)
   }
   function open(channel: Channel) {
     const item = id > 0 && show ? show : standalone(channel)
@@ -331,43 +348,53 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
     if (requested && list.length > 1) mapEpisode({ ...next, episode: -1 })
     else void choose(next, item)
   }
-  const lastMatch = useRef<{ rule: Rule; match: Match; road: number; episode: number } | undefined>(
-    undefined,
-  )
+  const lastMatch = useRef<{ rule: Rule; match: Match; episode: number; time?: number } | undefined>(undefined)
+  function currentTime() {
+    return stage.current?.readyState ? stage.current.currentTime : pick?.time
+  }
+  function currentEpisode() {
+    if (media) return mainEpisodeIndex(media.entry) ?? -1
+    if (sequence && episodeAt(sequence)) return mainEpisodeIndex(entryAt(sequence)) ?? -1
+    return indexEp
+  }
   async function select(
     rule: Rule,
     match: Match,
-    road = 0,
-    episode = id > 0 ? (sequence?.episode ?? indexEp) : 0,
+    episode = id > 0 ? currentEpisode() : 0,
+    time = id > 0 && sequence ? currentTime() : undefined,
   ) {
-    const resume =
-      id > 0 && sequence?.episode === episode ? stage.current?.currentTime || pick?.time : undefined
     const signal = begin('正在读取剧集')
     const cancel = deadline(signal, () => {
       ac.current?.abort()
       wait('')
       fail('读取剧集超时，请重试或手动换源')
     })
-    lastMatch.current = { rule, match, road, episode }
+    lastMatch.current = { rule, match, episode, time }
     set(undefined)
     try {
       const channel = await fromRule(rule, match, signal)
       if (signal.aborted) return
       const item = id > 0 ? show : standalone(channel)
       if (id <= 0) setCustom(item)
-      const selectedRoad = channel.roads[road] ? road : 0
+      const relay = !hosted && !getPrefs().directOnly
+      const series = !requested && item && item.id > 0 && item.eps !== 1
+      const matched = series ? firstEpisode(channel, item, episode, relay) : undefined
       const next = {
-        channel,
-        road: selectedRoad,
-        // A movie's language variants can occupy separate entries in only one source.
-        episode: item?.eps === 1 && channel.roads[selectedRoad].episodes.length === 1 ? 0 : episode,
-        relay: !hosted && !getPrefs().directOnly,
-        time: resume,
+        channel, relay, time,
+        road: matched?.road ?? 0,
+        // Do not silently play a special or another episode at the old list position.
+        episode: series ? matched?.episode ?? -1 :
+          item?.eps === 1 && channel.roads[0].episodes.length === 1 ? 0 : episode,
       }
       if (requested) {
         wait('')
         change('视频源')
         mapEpisode({ ...next, episode: -1 })
+      } else if (next.episode < 0) {
+        wait('')
+        set(next)
+        change('选集')
+        fail('当前来源没有唯一对应的剧集，请手动选集')
       } else await choose(next, item)
     } catch (e) {
       if (!signal.aborted) {
@@ -380,12 +407,12 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
   }
   function reconnect(relay?: boolean) {
     if (!show && showInfo.error) return showInfo.retry()
-    if (pick) {
-      void choose({ ...pick, relay: relay ?? pick.relay, time: stage.current?.currentTime || pick.time })
+    if (pick && pick.episode >= 0) {
+      void choose({ ...pick, relay: relay ?? pick.relay, time: currentTime() })
       return
     }
     const m = lastMatch.current
-    if (m) void select(m.rule, m.match, m.road, m.episode)
+    if (m) void select(m.rule, m.match, m.episode, m.time)
     else if (id > 0 && !params.has('cache')) {
       started.current = false
       refreshSources(n => n + 1)
@@ -400,9 +427,6 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
     const budget = playbackBudget()
     const matches = matchingSources(item, sources.current)
     const resume = !requested && !params.has('ep') && (!prefs.privateMode || params.has('resume')) ? recent : undefined
-    const target = resume
-      ? (episodeTarget(resume.entry.label, resume.entry.episode)?.number ?? resume.entry.episode + 1) - 1
-      : indexEp
     const relay = !hosted && !prefs.directOnly
     const finish = (reason: string) => {
       if (signal.aborted) return
@@ -426,7 +450,9 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
           // An old address can expire. Use the current search results below.
         }
       }
-      if (resume?.entry.special) return finish('上次的特别篇已失效，请核对分集')
+      const index = resume ? mainEpisodeIndex(resume.entry) : indexEp
+      if (index == null) return finish('上次的分集已失效，请手动核对分集')
+      const target = index
       let reason = sources.current.size ? '没有匹配到这部番剧，请重试或换源' : '请先启用视频源'
       // A slow chapter list should not block an already matched alternative.
       // Serialize the picks, overlap at most two lists and start only one video.
@@ -471,6 +497,21 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
   }
   useEffect(() => {
     if (started.current) return
+    if (returning && resumePoint.current) {
+      const point = returning
+      const { channel, episode } = point.pick
+      if (channel.cached && !archive.loaded) return
+      resumePoint.current = null
+      const cache = channel.cached?.[episode]
+      const saved = cache && archive.saved.find(v => v.id === cache.id)
+      const rule = channel.rule
+      if ((!cache || saved) && (!rule || getRules().some(r => r.name === rule.name && !r.disabled))) {
+        if (id <= 0) setCustom(point.show)
+        const target = saved ? { ...fromSaved(saved, archive.saved), time: point.pick.time } : point.pick
+        void choose(target, point.show, undefined, undefined, point.playing)
+        return
+      }
+    }
     const entry = (!prefs.privateMode || params.has('resume')) && recent?.entry
     if (!archive.loaded && (params.has('cache') || (entry && !requested))) return
     if (params.has('cache')) {
@@ -488,13 +529,14 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
       change('视频源')
       return
     }
-    const cache = !requested && entry && archive.saved.find(
-      (v) => watchKey(v.show.id, v.entry) === watchKey(id, {
-        ...entry, episode: params.has('ep') ? indexEp : entry.episode,
-      }),
-    )
-    if (cache) {
-      void choose(fromSaved(cache, archive.saved), show)
+    // A detail link carries a catalog index, not a position in the cached road.
+    const cached = !requested && entry ? archive.saved.filter(({ show, entry: saved }) =>
+      show.id === id && saved.rule === entry.rule && saved.source === entry.source && saved.road === entry.road &&
+      (params.has('ep') ? mainEpisodeIndex(saved) === indexEp :
+        saved.episode === entry.episode && episodeKey(saved.label) === episodeKey(entry.label)),
+    ) : []
+    if (cached.length === 1) {
+      void choose(fromSaved(cached[0], archive.saved), show)
       return
     }
     void startAutomatic(show)
@@ -506,7 +548,7 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
     if (target) return () => void choose(target, show, pick)
   }
   const ep = media && !special
-    ? (episodeTarget(media.entry.label, media.entry.episode)?.number ?? media.entry.episode + 1) - 1
+    ? mainEpisodeIndex(media.entry) ?? media.entry.episode
     : pick?.episode ?? indexEp
   const tabs = [
     ...(pick || id > 0 ? ['选集'] : []),
@@ -633,7 +675,7 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
                   检索已安装视频源
                 </button>
               ) : (
-                <a className="btn secondary" href="#/settings?tab=rules&from=play">
+                <a className="btn secondary" href="#/settings?tab=rules">
                   安装视频源
                 </a>
               )}
@@ -748,8 +790,9 @@ export function WatchPage({ id, params }: { id: number; params: URLSearchParams 
                     choose({
                       ...p,
                       time:
-                        p.road !== pick.road && p.episode === pick.episode
-                          ? stage.current?.currentTime
+                        p.road !== pick.road && media &&
+                        episodeKey(episodeAt(p).label) === episodeKey(media.entry.label)
+                          ? currentTime()
                           : undefined,
                     })
                   }

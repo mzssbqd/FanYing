@@ -4,7 +4,7 @@ import { notify } from '../data/store.ts'
 import { message } from '../data/request.ts'
 import { available } from '../data/offline.ts'
 import { bytesText, cancel, queue, removeSaved, useArchive, type Saved } from '../player/archive.ts'
-import { confirmAction, Cover, Empty } from './shared.tsx'
+import { PageHeading, confirmAction, Cover, Empty } from './shared.tsx'
 
 export const playSaved = (v: Saved) => '#/play/' + v.show.id + '?cache=' + v.id
 export function Downloads() {
@@ -29,7 +29,7 @@ export function Downloads() {
     <div className="wrap downloads">
       <div className="page-title">
         <div>
-          <h1>离线缓存</h1>
+          <PageHeading>离线缓存</PageHeading>
           <p>
             {saved.length} 个视频　已用 {bytesText(used)}
             {space > 0 ? '　浏览器可用约 ' + bytesText(space) : ''}

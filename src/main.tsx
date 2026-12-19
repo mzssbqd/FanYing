@@ -1,6 +1,7 @@
+import { useData } from './data/request.ts'
 import { siteName } from './data/brand.ts'
-import { cloud } from './data/prefs.ts'
-import { useEffect, useState, useLayoutEffect, useRef } from 'react'
+import { accents, cloud, styles } from './data/prefs.ts'
+import { useContext, useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   CalendarDays,
@@ -20,9 +21,9 @@ import {
   CircleUserRound,
 } from 'lucide-react'
 import { getPrefs, usePrefs, useToast } from './data/store.ts'
-import { initNavigation, transition, restore } from './data/navigation.ts'
+import { initNavigation, transition, restore, switchSettingsTab } from './data/navigation.ts'
 import { Home } from './ui/home.tsx'
-import { useCompactSearch } from './ui/search.tsx'
+import { SearchMode, SearchSwitch, useCompactSearch } from './ui/search.tsx'
 import { Pages } from './ui/pages.tsx'
 import { ProfileLink } from './ui/personal.tsx'
 import './style.css'
@@ -50,7 +51,8 @@ function Brand() {
     </a>
   )
 }
-function Navigation({ page, term }: { page: string; term: string }) {
+function Navigation({ page, term, ai }: { page: string; term: string; ai: boolean }) {
+  const mode = useContext(SearchMode)
   const [menu, show] = useState(false)
   const compact = useCompactSearch()
   const input = useRef<HTMLInputElement>(null)
@@ -116,12 +118,13 @@ function Navigation({ page, term }: { page: string; term: string }) {
                   e.preventDefault()
                   const q = input.current!.value.trim()
                   if (!q && page !== 'search') return input.current!.focus()
+                  if (q && mode?.active) return mode.launch(q)
                   location.hash = '#/search' + (q ? '?q=' + encodeURIComponent(q) : '')
                 }}>
                 <button aria-label="搜索"><Search size={19} /></button>
                 <input ref={input} id="query" type="search" enterKeyHint="search" autoComplete="off"
                   aria-label="搜索番剧" placeholder="搜索番剧、别名…" defaultValue={term} />
-                <kbd>/</kbd>
+                {ai ? <SearchSwitch /> : <kbd>/</kbd>}
               </form>
             )}
             {utilities.map(([n, t, Icon]) => (
@@ -177,12 +180,19 @@ function Navigation({ page, term }: { page: string; term: string }) {
   )
 }
 function App() {
+  const capabilities = useData<{ ai?: boolean }>('capabilities', {}, import.meta.env.MODE !== 'sites', 5000)
+  const ai = capabilities.loading ? undefined : !!capabilities.data?.ai
   const [path, set] = useState(start)
   const [page, raw = ''] = path.split('?')
   const [name, id] = page.split('/')
   const prefs = usePrefs(),
     toast = useToast()
   useLayoutEffect(restore, [path])
+  useEffect(() => {
+    if (name !== 'settings' && name !== 'rules') return
+    document.addEventListener('click', switchSettingsTab)
+    return () => document.removeEventListener('click', switchSettingsTab)
+  }, [name])
   useEffect(() => {
     const change = () => {
       transition()
@@ -206,20 +216,41 @@ function App() {
     root.classList.toggle('black', prefs.oled)
     root.classList.toggle('dense', prefs.dense)
     root.classList.toggle('reduce', prefs.avoidMotion)
-    root.style.setProperty('--accent', prefs.accent)
-    root.classList.toggle('custom-color', prefs.accent !== '#ce3027')
+    const [color, , foreground] = accents.find(([value]) => value === prefs.accent) ?? accents[0]
+    root.dataset.appearance = styles.find(([id]) => id === prefs.appearance)?.[0] ?? styles[0][0]
+    root.style.setProperty('--accent', color)
+    root.style.setProperty('--primary-text', foreground)
+    root.classList.toggle('pale-accent', foreground !== 'white')
     return () => scheme.removeEventListener('change', sync)
   }, [prefs])
+  const [active, switchMode] = useState(false)
+  const [pending, queue] = useState('')
+  const term = name === 'search' ? new URLSearchParams(raw).get('q') || '' : ''
+  const mode = ai ? {
+    active, pending,
+    toggle() {
+      switchMode(!active)
+      const input = document.querySelector<HTMLInputElement>('#query')
+      queue(!active && input?.value.trim() === term ? term : '')
+      if (!active && (!term || input?.value.trim() !== term)) input?.focus()
+    },
+    launch(query: string) {
+      queue(query)
+      location.hash = '#/search?q=' + encodeURIComponent(query)
+    },
+    consume() { queue('') },
+  } : null
   const player = name === 'play' || name === 'open'
   return (
-    <>
-      {!player && <Navigation page={name} term={name === 'search' ? new URLSearchParams(raw).get('q') || '' : ''} key={path} />}
+    <SearchMode.Provider value={mode}>
+      {!player && <Navigation ai={!!ai} page={name} term={term} key={path} />}
       <main className={player ? 'player-page' : name === 'home' ? 'home' : 'page'}>
         {name === 'home' ? (
-          <Home />
+          <Home ai={ai} />
         ) : (
           <Pages
             key={player || name === 'shelf' || name === 'search' ? path : page}
+            ai={ai}
             page={name}
             id={Number(id)}
             params={new URLSearchParams(raw)}
@@ -243,7 +274,7 @@ function App() {
           {toast}
         </div>
       )}
-    </>
+    </SearchMode.Provider>
   )
 }
 initNavigation(getPrefs().startup)

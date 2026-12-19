@@ -1,3 +1,5 @@
+import type { Entry } from '../data/model.ts'
+
 export type DanEpisode = {
   episodeId: number
   episodeTitle: string
@@ -32,6 +34,21 @@ export function chineseNumber(s: string) {
   return result + digit
 }
 
+export function episodeKey(label: string) {
+  const text = label.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, '')
+  const number = /^(?:第([\d〇零一二三四五六七八九十百千两兩]+)[集话話期]|ep?\.?(\d+)|(\d+))$/.exec(text)
+  return number ? '#' + chineseNumber(number[1] || number[2] || number[3]) : text
+}
+
+// Storage keys keep the source position. Display and catalog selection use the episode number.
+export function mainEpisodeIndex(entry: Entry) {
+  if (entry.special) return
+  if (entry.rule === '本地文件') return entry.episode
+  const target = episodeTarget(entry.label, entry.episode)
+  if (!target) return
+  return target.number - 1
+}
+
 // As in Kazumi's EpisodeRef, history keeps the list position. Never use that
 // fallback to turn a known special, fractional episode or range into a main episode.
 export function episodeTarget(label: string, position: number): EpisodeTarget | undefined {
@@ -55,8 +72,8 @@ export function danmakuNumber(label: string, position: number) {
   return episodeTarget(label, position)?.number ?? position + 1
 }
 
-function unique(episodes: DanEpisode[], number: number) {
-  const matches = episodes.filter(ep => ep.number === number)
+function unique(episodes: DanEpisode[], number: number, field: 'number' | 'seasonNumber' = 'number') {
+  const matches = episodes.filter(ep => ep[field] === number)
   return matches.length === 1 ? matches[0] : undefined
 }
 
@@ -99,8 +116,10 @@ function pairedMatch(
 ): DanMatch | undefined {
   const part = Math.ceil(number / 2)
   const combined = series.episodes[part - 1]
-  const first = unique(reference.episodes, 2 * part - 1)
-  const second = unique(reference.episodes, 2 * part)
+  // The combined catalog starts at one even when Bangumi sort continues from a prior season.
+  const field = reference.episodes.some(ep => ep.seasonNumber != null) ? 'seasonNumber' : 'number'
+  const first = unique(reference.episodes, 2 * part - 1, field)
+  const second = unique(reference.episodes, 2 * part, field)
   if (!combined?.seconds || !first?.seconds || !second?.seconds) return
   const expected = number % 2 ? first.seconds : second.seconds
   if (videoSeconds && Math.abs(videoSeconds - expected) > 30) return
@@ -135,7 +154,7 @@ export function resolveDanmaku(
   if (pairedSeries(series)) {
     if (!reference || !ref) return
     if (reference.total === series.episodes.length * 2) {
-      const whole = unique(series.episodes, number)
+      const whole = unique(series.episodes, local)
       if (videoSeconds && whole?.seconds && Math.abs(whole.seconds - videoSeconds) <= 30)
         return { episodeId: whole.episodeId }
       return pairedMatch(series, reference, local, videoSeconds)

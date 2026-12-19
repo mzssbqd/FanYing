@@ -21,7 +21,8 @@ http://:9083 {
 			uri /check
 			header_up X-Kazumi-Client {remote_host}
 		}
-		reverse_proxy /api/profile unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/login.sock {
+		@privateApi path /api/profile /api/ask
+		reverse_proxy @privateApi unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/login.sock {
 			header_up -Authorization
 		}
 		reverse_proxy unix/{$KAZUMI_GATE_DIR:/acme/kazumi}/web.sock {

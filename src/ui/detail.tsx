@@ -11,6 +11,7 @@ import {
   Share2,
   Star,
 } from 'lucide-react'
+import { mainEpisodeIndex } from '../player/episode.ts'
 import { cloud } from '../data/prefs.ts'
 import { useView } from '../data/navigation.ts'
 import { episodeKinds, films, index, onlineLinks, type Show } from '../data/model.ts'
@@ -131,9 +132,9 @@ function Episodes({ id }: { id: number }) {
     [offset, start] = useView('epOffset', 0),
     [focus, inspect] = useState<Ep>()
   const req = useData<{ data: Ep[]; total: number }>('episodes', { id, type, offset, limit: 50 })
-  const seen = watches(useLibrary(), false).filter(
-    (w) => w.show.id === id && w.complete && !w.entry.special,
-  )
+  const seen = new Set(watches(useLibrary(), false)
+    .filter(w => w.show.id === id && w.complete)
+    .map(w => mainEpisodeIndex(w.entry)))
   return (
     <>
       <div className="row space ep-filters">
@@ -157,7 +158,7 @@ function Episodes({ id }: { id: number }) {
                 <div>
                   <h3>
                     {e.name_cn || e.name || '第 ' + e.sort + ' 集'}
-                    {!type && seen.some((w) => w.entry.episode === offset + i) && <Check size={16} />}
+                    {!type && seen.has(offset + i) && <Check size={16} />}
                   </h3>
                   <p>
                     {e.airdate}　{e.duration}

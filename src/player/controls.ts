@@ -1,8 +1,12 @@
-import { useRef, useState, useEffect, type PointerEvent as Pointer } from 'react'
+import { useRef, useState, useEffect, useEffectEvent, type PointerEvent as Pointer } from 'react'
 import { prettyTime } from '../data/model.ts'
 import { usePrefs, updatePrefs, getPrefs, notify } from '../data/store.ts'
 import type { Shortcut } from '../data/prefs.ts'
 import { clamp, move, play, pip, screenShot, speedRange, type VideoRef } from './playback.ts'
+
+const holdDelay = 470
+
+type Feedback = string | { rate: number } | { seek: number }
 
 type Touch = {
   x: number
@@ -26,7 +30,7 @@ export function useInteraction(
   const prefs = usePrefs()
   const [full, expand] = useState(false),
     [shown, show] = useState(true),
-    [info, hud] = useState(''),
+    [info, hud] = useState<Feedback>(''),
     [brightness, brighten] = useState(1)
   const hintTimer = useRef(0),
     hideTimer = useRef(0),
@@ -34,8 +38,8 @@ export function useInteraction(
     single = useRef(0),
     lastTap = useRef(0)
   const touch = useRef<Touch | null>(null)
-  const flash = (text: string) => {
-    hud(text)
+  const flash = (feedback: Feedback) => {
+    hud(feedback)
     clearTimeout(hintTimer.current)
     hintTimer.current = window.setTimeout(() => hud(''), 1050)
   }
@@ -91,7 +95,7 @@ export function useInteraction(
   const seek = (d: number) => {
     if (!video.current) return
     move(video.current, video.current.currentTime + d)
-    flash((d > 0 ? '+ ' : '− ') + Math.abs(d) + ' 秒')
+    flash({ seek: d })
     controls()
   }
   function volume(value: number) {
@@ -156,15 +160,33 @@ export function useInteraction(
     }
     controls()
   }
+  function startHold(v: HTMLVideoElement) {
+    clearTimeout(hintTimer.current)
+    v.playbackRate = getPrefs().holdSpeed
+    hud({ rate: v.playbackRate })
+  }
+  const runShortcut = useEffectEvent(action)
   useEffect(() => {
+    if (!enabled) return
+    let pending: { code: string; key: Shortcut; timer: number; rate?: number } | undefined
+    function release(e?: KeyboardEvent) {
+      if (!pending || (e && e.code !== pending.code)) return
+      const { timer, rate, key } = pending
+      pending = undefined
+      clearTimeout(timer)
+      if (rate !== undefined) {
+        if (video.current) video.current.playbackRate = rate
+        hud('')
+      } else if (e) runShortcut(key)
+    }
+    const cancel = () => release()
     function keys(e: KeyboardEvent) {
       if (
         document.querySelector('dialog[open]') ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        e.defaultPrevented ||
-        !enabled
+        e.defaultPrevented
       )
         return
       if (e.key === 'Escape' && full) {
@@ -176,14 +198,33 @@ export function useInteraction(
         e.target.closest('select,input,textarea,[contenteditable],button:focus-visible,a:focus-visible')
       )
         return
-      const key = (Object.keys(prefs.shortcuts) as Shortcut[]).find((k) => prefs.shortcuts[k] === e.code)
+      const { shortcuts } = getPrefs()
+      const key = (Object.keys(shortcuts) as Shortcut[]).find((k) => shortcuts[k] === e.code)
       if (!key) return
       e.preventDefault()
-      if (!e.repeat || ['rewind', 'forward', 'quieter', 'louder'].includes(key)) action(key)
+      if (key === 'rewind' || key === 'forward') {
+        if (e.repeat || pending) return
+        // Defer the seek until keyup so holding never skips the first step.
+        const timer = window.setTimeout(() => {
+          if (!pending || !video.current) return
+          pending.rate = video.current.playbackRate
+          startHold(video.current)
+        }, holdDelay)
+        pending = { code: e.code, key, timer }
+      } else if (!e.repeat || key === 'quieter' || key === 'louder') runShortcut(key)
     }
     window.addEventListener('keydown', keys)
-    return () => window.removeEventListener('keydown', keys)
-  })
+    window.addEventListener('keyup', release)
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      cancel()
+      window.removeEventListener('keydown', keys)
+      window.removeEventListener('keyup', release)
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+    }
+  }, [enabled, full, video])
   function down(e: Pointer) {
     if (!enabled || !e.isPrimary || e.button !== 0 || !video.current) return
     const r = e.currentTarget.getBoundingClientRect()
@@ -201,10 +242,9 @@ export function useInteraction(
     hold.current = window.setTimeout(() => {
       if (!cur.action && video.current) {
         cur.action = 'hold'
-        video.current.playbackRate = prefs.holdSpeed
-        hud('快进 ' + prefs.holdSpeed + '×')
+        startHold(video.current)
       }
-    }, 470)
+    }, holdDelay)
   }
   function drag(e: Pointer) {
     const cur = touch.current,

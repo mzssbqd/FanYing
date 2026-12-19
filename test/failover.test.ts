@@ -166,3 +166,11 @@ test('manual playlists are never searched for alternate lines', () => {
   delete start.channel.rule
   assert.deepEqual(roadChoices(start), [start])
 })
+
+test('Chinese episode labels are accepted consistently, with no positional fallback for extras or duplicates', () => {
+  const channel = pick([['第二話', '第一集 预告', '第一话'], ['第一集', '1']]).channel
+  assert.equal(firstEpisode(channel, show, 0, false)?.episode, 2)
+  assert.equal(firstEpisode(channel, show, 1, false)?.episode, 0)
+  assert.deepEqual(alternateChoices({ ...pick([['01']]), relay: false }, channel, show).map(p => p.road), [0])
+  assert.equal(firstEpisode(pick([['第一集至第二集', '第一集SP', '第零集']]).channel, show, 0, false), undefined)
+})

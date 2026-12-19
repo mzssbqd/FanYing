@@ -1,7 +1,7 @@
 import { ruleURL } from '../src/rules/repository.ts'
 import type { Show } from '../src/data/model.ts'
 
-export const agent = 'mzssbqd/FanYing/0.2.0'
+export const agent = 'mzssbqd/FanYing/0.3.0'
 const api = 'https://api.bgm.tv/v0'
 const next = 'https://next.bgm.tv/p1'
 const mirror = 'https://api.kazumi.fyi/kazumi/v1'
@@ -43,7 +43,7 @@ export async function remote(url: string, options: RequestInit = {}) {
   const r = await fetch(url, {
     ...options,
     headers: { 'user-agent': agent, ...options.headers },
-    signal: AbortSignal.timeout(14000),
+    signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000),
     // Workers support manual redirects. Reject 3xx before forwarding any credentials.
     redirect: 'manual',
   })
@@ -106,11 +106,20 @@ export function show(s: Bgm, detail = false): Show {
     ...(detail && { summary: s.summary, counts: rating?.count ? Object.values(rating.count) : [] }),
   }
 }
-function many(rows: (Bgm | { subject: Bgm })[]) {
+function many(rows: (Bgm | { subject: Bgm })[], detail = false) {
   return rows
     .map((x) => ('subject' in x ? x.subject : x))
     .filter((s) => s?.id && !s.nsfw && (!s.type || s.type === 2))
-    .map((s) => show(s))
+    .map((s) => show(s, detail))
+}
+// Recommendations need summaries and more tags than compact search cards.
+export async function discover(load: typeof remote, keyword: string, sort: 'heat' | 'score' | 'rank' | 'match',
+  filters: Record<string, string[]>, offset = 0) {
+  const result = await load(api + '/search/subjects?limit=20&offset=' + offset, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ keyword, sort, filter: { ...filters, type: [2], nsfw: false } }),
+  })
+  return many(result.data, true).filter(s => Number.isSafeInteger(s.id) && s.id > 0 && s.title)
 }
 function textParam(s: unknown, max = 100) {
   return typeof s === 'string' ? s.trim().slice(0, max) : ''

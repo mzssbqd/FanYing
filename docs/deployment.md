@@ -45,8 +45,28 @@ docker compose -f compose.server.yaml up -d --wait web
 
 用无痕窗口打开站点，确认匿名访问首页会进入登录页，未登录请求 `/api/profile` 返回 401。登录后收藏一部作品，在另一台设备用同一账号确认同步。退出后再换账号检查资料隔离。
 
+## 启用 AI 找番
+
+基础部署默认关闭 AI。要启用它，将同一版本的 [compose.ai.yaml](../compose.ai.yaml) 放在 `compose.server.yaml` 旁，确认构建目录包含 `ai/service.mjs`，并使用同一版本的 `login.caddy` 转发 `/api/ask`。
+
+在服务器的 `.env` 中增加两个变量，限制该文件仅管理员可读。
+
+| 变量 | 填写内容 |
+| --- | --- |
+| `KAZUMI_AI_DIR` | 用于检索服务套接字的独立空目录绝对路径。属主和组为 `62087:62087`，权限为 `0700`，与网关及资料目录分开 |
+| `KAZUMI_AI_SECRET` | 用 `openssl rand -hex 32` 生成的独立加密密钥。请单独备份并在升级时保留，丢失后无法解密已保存的模型配置 |
+
+启动以下两个服务。重建网页服务会使现有会话退出。
+
+```sh
+docker compose -f compose.server.yaml -f compose.ai.yaml up -d --wait web ask
+```
+
+登录后，每位用户在「设置 → AI 设置」中填写自己的模型地址、API Key 和模型名称。模型配置按账号加密保存在资料目录的 `ai-keys/` 下。费用和对话数据的使用范围见 [AI 找番说明](../README.md#启用-ai-找番)。
+
 ## 数据与升级
 
 - 不要设置绕过网关直接访问应用的路径。关闭请求体日志，避免记录 Cookie、Authorization 和 WebDAV 凭据。账号目录和备份按个人数据保护。
+- 首页每日精选默认使用 TVmaze。可在服务端环境中分别设置 `TMDB_READ_TOKEN` 和 `FANART_API_KEY`，增加高清横图来源。部署前请核对图库使用条件，密钥仅放在服务器上。
 - 使用弹弹play 在线弹幕时填写自己的 `DANDANAPI_APPID` 和 `DANDANAPI_KEY`，也可直接导入本地弹幕。
 - 升级前备份资料目录并保留上一版构建。更新 `KAZUMI_RELEASE`、Compose 和网关模板后重新启动。回退时恢复上一版配套文件。任何时刻只运行一个写入资料目录的应用实例。重启后需重新登录。

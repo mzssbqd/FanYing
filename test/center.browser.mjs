@@ -19,8 +19,8 @@ const show = (id, title) => ({
   id, title, original: '', tags: [], kind: '', eps: 3, date: '', cover: 'https://lain.bgm.tv/ignored.jpg',
 })
 const history = {}
-function record(id, title, episode, at, deleted = false) {
-  const entry = { rule: 'mock', title, road: 0, episode, source: 'local-only', label: '第 ' + (episode + 1) + ' 集' }
+function record(id, title, episode, at, deleted = false, overrides = {}) {
+  const entry = { rule: 'mock', title, road: 0, episode, source: 'local-only', label: '第 ' + (episode + 1) + ' 集', ...overrides }
   history[watchKey(id, entry)] = {
     show: show(id, title), entry, at, deleted, duration: 1500, seconds: 720, complete: false,
   }
@@ -28,6 +28,7 @@ function record(id, title, episode, at, deleted = false) {
 const unsafe = '<img src=x onerror="window.injected=true">'
 record(311, '模拟影片甲', 0, 100)
 record(311, '模拟影片甲', 1, 130)
+record(311, '模拟影片甲', 2, 105, false, { road: 1, label: 'EP01' })
 record(312, '模拟影片乙', 0, 120)
 record(9900001, unsafe, 0, 110)
 record(9900002, '已删除的记录', 0, 150, true)
@@ -48,6 +49,10 @@ async function visit(dir, { access = 'allow', library = raw, privateMode = false
     const request = route.request()
     const { origin: host, pathname: path } = new URL(request.url())
     if (path === '/login' && host === origin) return route.fulfill({ contentType: 'text/html', body: '<p>Mock login</p>' })
+    if (host === origin && path === '/api/capabilities' && request.method() === 'POST') {
+      assert.deepEqual(request.postDataJSON(), {})
+      return route.fulfill({ json: { ai: false } })
+    }
     if (path === '/api/search' && host === origin && request.method() === 'POST') {
       state.query = request.postDataJSON().q
       return route.fulfill({ json: { total: 0, items: [] } })

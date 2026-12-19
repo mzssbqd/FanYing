@@ -82,6 +82,14 @@
   border-radius: 15px;
   transition: background-color 0.16s, box-shadow 0.16s;
 }
+:root:not([data-appearance='comic']) :is(.desktop-nav, .bottom-nav) a::before {
+  border-radius: var(--radius-control);
+  transform: none;
+  box-shadow: none;
+}
+:root:not([data-appearance='comic']) :is(.desktop-nav, .bottom-nav) a[aria-current]::after {
+  display: none;
+}
 .desktop-nav a:hover::before {
   background: var(--wash);
 }
@@ -90,7 +98,7 @@
 }
 :is(.desktop-nav, .bottom-nav) a[aria-current]::before {
   background: var(--ink);
-  box-shadow: 2px 3px 0 var(--vermilion);
+  box-shadow: 2px 3px 0 var(--accent);
 }
 :is(.desktop-nav, .bottom-nav) a[aria-current]::after {
   background: var(--ink);
@@ -100,7 +108,7 @@
   clip-path: polygon(0 0, 100% 0, 12% 100%);
 }
 :is(.desktop-nav, .bottom-nav) a[aria-current] svg path:last-child {
-  stroke: var(--vermilion);
+  stroke: var(--accent);
 }
 .tools {
   margin-left: auto;
@@ -140,6 +148,10 @@
   width: 0;
   text-overflow: ellipsis;
 }
+/* The caret is already inside the sticky header. Reserving its height scrolls the page on each keystroke. */
+:root:has(.quick-search input:focus) {
+  scroll-padding-top: 0;
+}
 .quick-search input::placeholder {
   color: var(--muted);
 }
@@ -156,7 +168,7 @@
   color: var(--muted);
 }
 .quick-search:is(:hover, :focus-within) {
-  box-shadow: 2px 3px 0 var(--vermilion);
+  box-shadow: 2px 3px 0 var(--accent);
 }
 .search-title h1 {
   overflow-wrap: anywhere;
@@ -389,7 +401,7 @@
   width: 6px;
   height: 100%;
   transform: skewX(-18deg);
-  background: var(--vermilion);
+  background: var(--accent);
 }
 .eyeline svg {
   fill: currentColor;
@@ -408,9 +420,17 @@
   letter-spacing: 0.005em;
   margin-bottom: 13px;
 }
+.lead h1.medium { font-size: clamp(1.7rem, 3vw, 3rem) }
+.lead h1.long { font-size: clamp(1.4rem, 2.2vw, 2.25rem); word-break: keep-all }
 .lead h1 a {
   position: relative;
-  display: inline-block;
+  display: -webkit-inline-box;
+  text-wrap: balance;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  vertical-align: bottom;
   isolation: isolate;
 }
 .lead h1 a::before {
@@ -419,7 +439,7 @@
   z-index: -1;
   inset: auto -2% 0 0;
   height: 0.17em;
-  background: var(--vermilion);
+  background: var(--accent);
   clip-path: polygon(0 51%, 100% 0, 95% 47%, 98% 58%, 90% 74%, 3% 100%, 7% 80%);
 }
 .facts {
@@ -448,6 +468,11 @@
   transform: skew(-13deg);
 }
 .lead p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   width: min(24em, 91%);
   margin: 16px 0 22px;
   text-wrap: pretty;
@@ -525,7 +550,7 @@
 .marks button[aria-current='true'] {
   background: var(--ink);
   color: var(--reverse);
-  box-shadow: inset 0 -4px var(--vermilion);
+  box-shadow: inset 0 -4px var(--accent);
 }
 .rail {
   margin-top: 32px;
@@ -577,7 +602,7 @@
   transform: skew(-13deg) rotate(-4deg);
   box-shadow:
     -2px 0 var(--bg),
-    -4px 0 var(--vermilion);
+    -4px 0 var(--accent);
 }
 .chapter-icon svg {
   stroke-width: 2.5;
@@ -752,7 +777,7 @@
   color: #19181b;
 }
 .heart.active {
-  color: var(--heart);
+  color: var(--accent-text);
 }
 .icon.bubble {
   position: absolute;
@@ -782,7 +807,7 @@
   stroke-width: 2.35;
 }
 .icon.bubble:is(.active, :hover) {
-  color: #da3034;
+  color: var(--accent-day);
 }
 .bubble.active .lucide-heart {
   animation: pop 0.21s ease;
@@ -1106,11 +1131,55 @@
   height: 68%;
 }
 .profile-link:is([aria-current], :hover, :focus-visible) {
-  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--vermilion);
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent);
 }
 @media (max-width: 420px) {
   .server-nav .tools { gap: 4px; }
   .server-nav .top-line { gap: 6px; }
   .server-nav .tool-open { margin-inline: 0; }
   .profile-link { width: 36px; height: 36px; margin-left: 2px; }
+}
+
+.ask-switch {
+  flex: none;
+  gap: 4px;
+  color: var(--sub);
+  font-size: .84rem;
+  font-weight: 650;
+  white-space: nowrap;
+  min-height: 34px;
+}
+.ask-switch i {
+  width: 25px; height: 15px; padding: 2px; border-radius: 99px;
+  background: var(--line);
+}
+.ask-switch i::after {
+  content: ''; display: block; background: #fff; border-radius: 50%; width: 11px; height: 11px;
+}
+.ask-switch[aria-checked=true] { color: var(--accent-text) }
+.ask-switch[aria-checked=true] i { background: var(--accent) }
+.ask-switch[aria-checked=true] i::after { margin-left: auto }
+.quick-search .ask-switch span, .search-title:has(+ .search-main input:not(:placeholder-shown)) .ask-switch span { display: none }
+.quick-search:has(.ask-switch) { gap: 6px; padding-right: 8px }
+.ask-home {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  border-radius: 18px;
+  background: linear-gradient(100deg, color-mix(in srgb, #fc7189 15%, var(--raised)), color-mix(in srgb, #ffb850 10%, var(--raised)));
+  color: var(--ink);
+  padding: 0 22px 0 16px;
+  min-height: 64px;
+}
+.ask-home img { width: 65px; align-self: end; margin-top: -8px }
+.ask-home strong { font-size: 1.08rem; white-space: nowrap }
+.ask-home span { color: var(--sub); font-size: .92rem }
+.ask-home svg { margin-left: auto; color: var(--accent-text) }
+.ask-home:hover strong { color: var(--accent-text) }
+@media(max-width: 600px) {
+  .ask-home { gap: 7px; padding-inline: 6px 12px; min-height: 52px }
+  .ask-home img { width: 52px }
+  .ask-home strong { font-size: .93rem }
+  .ask-home span { font-size: .8rem }
 }

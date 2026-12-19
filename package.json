@@ -2,12 +2,13 @@
   "name": "fanying",
   "private": true,
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "dev": "node server/index.ts --watch",
+    "ai": "node server/ask/service.ts",
     "start": "node server/index.ts",
     "lan": "node server/index.ts --lan",
     "check": "tsc --noEmit",
@@ -19,13 +20,18 @@
     "test:login": "node test/login-browser.mjs"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "^3.0.102",
+    "@ai-sdk/openai-compatible": "^3.0.109",
+    "ai": "^7.1.15",
     "hls.js": "^1.7.5",
     "ipaddr.js": "^2.5.0",
     "lucide-react": "^1.93.0",
+    "minisearch": "^7.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "undici": "^7.30.5",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

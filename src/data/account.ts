@@ -33,6 +33,8 @@ export class ProfileError extends Error {
 export const profileRequest: Transport = async (body) => {
   const response = await fetch('/api/profile', {
     method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+    // WebKit sends Origin: null for this same-origin POST under the page's no-referrer policy.
+    referrerPolicy: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-Kazumi': 'web' },
     body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
   })
@@ -192,9 +194,11 @@ export async function identify() {
 
 export function connect(current: () => Snapshot, apply: (value: Snapshot) => boolean) {
   if (!firstProfile) return
-  const sync = new AccountSync(firstProfile, current, apply, () => {
+  const sync = new AccountSync(firstProfile, current, apply, (reason) => {
     document.documentElement.hidden = true
-    location.reload()
+    // Sync may notice logout before the form handler. Never carry the old account's route into login.
+    if (reason === 'session') location.replace('/login')
+    else location.reload()
   })
   account = sync
   void sync.run('read', undefined, true)

@@ -1,7 +1,7 @@
 import { index, sourceTitle, type Road, type Show } from '../data/model.ts'
 import { sourcePriority, type Match, type Rule } from '../rules/engine.ts'
 import type { Channel, Pick } from './source.ts'
-import { chineseNumber, episodeTarget } from './episode.ts'
+import { chineseNumber, episodeKey, episodeTarget } from './episode.ts'
 
 // Switching lines must not restart the entire wait. A later interruption during
 // playback gets a fresh recovery window, regardless of how long the user paused.
@@ -18,12 +18,6 @@ export function playbackBudget() {
 
 // Preserve signed queries. Fragments never reach the source.
 export const addressKey = (url: string) => url.split('#', 1)[0]
-
-function episodeKey(label: string) {
-  const text = label.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, '')
-  const number = /^(?:第(\d+)[集话話期]|ep\.?(\d+)|(\d+))$/.exec(text)
-  return number ? '#' + (number[1] || number[2] || number[3]).replace(/^0+(?=\d)/, '') : text
-}
 
 // A line can omit episodes, reverse their order or include specials.
 function uniqueEpisode(road: Road, key: string, show?: Show) {

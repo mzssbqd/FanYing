@@ -110,3 +110,14 @@ test('paired titles alone do not justify splitting a timeline with mismatched me
   const different = { ...split, episodes: split.episodes.map(ep => ({ ...ep, seconds: 1200 })) }
   assert.equal(resolveDanmaku(combined, target, different), undefined)
 })
+
+test('paired sequels use season numbers for both halves, including overlapping absolute numbers', () => {
+  const sequel = { ...split, episodes: split.episodes.map((ep, i) => ({ ...ep, number: i + 2 })) }
+  const target = episodeTarget('总第3集', 1)!
+  const second = resolveDanmaku(combined, target, sequel, 898)
+  assert.deepEqual(second, resolveDanmaku(combined, episodeTarget('第2集', 1)!, split, 898))
+  assert.deepEqual(resolveDanmaku(combined, target, sequel, 1683), { episodeId: 302 })
+  assert.equal(resolveDanmaku(combined, episodeTarget('S02E03', 2)!, sequel, 804)?.episodeId, 302)
+  const repeated = { ...sequel, episodes: [...sequel.episodes, sequel.episodes[0]] }
+  assert.equal(resolveDanmaku(combined, target, repeated, 898), undefined)
+})

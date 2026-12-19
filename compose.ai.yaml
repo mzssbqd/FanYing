@@ -1,0 +1,39 @@
+# Optional overlay. Only the dedicated socket directory is shared between services.
+services:
+  web:
+    environment:
+      KAZUMI_AI: "1"
+      KAZUMI_AI_SECRET: ${KAZUMI_AI_SECRET:?Set a private 32-byte hex encryption key}
+      KAZUMI_AI_DIR: /run/ask
+    volumes:
+      - type: bind
+        source: ${KAZUMI_AI_DIR:?Set a dedicated private AI socket directory}
+        target: /run/ask
+        read_only: true
+        bind: {create_host_path: false}
+  ask:
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    user: "62087:62087"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 224m
+    cpus: 0.6
+    pids_limit: 48
+    environment:
+      NODE_ENV: production
+      KAZUMI_AI_DIR: /run/ask
+      KAZUMI_CATALOG: ${KAZUMI_CATALOG:-official}
+    volumes:
+      - type: bind
+        source: ${KAZUMI_RELEASE:?Set the server build path}/ai
+        target: /app
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${KAZUMI_AI_DIR:?Set a dedicated private AI socket directory}
+        target: /run/ask
+        bind: {create_host_path: false}
+    command: ["node", "--max-old-space-size=128", "/app/service.mjs"]

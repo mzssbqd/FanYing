@@ -11,7 +11,7 @@ function show(id: number): Show {
 function watch(id: number, at: number, entry: Partial<Entry> = {}): Watch {
   return {
     show: show(id),
-    entry: { rule: 'A', source: 'test', title: 'Test', road: 0, episode: 0, label: '1', ...entry },
+    entry: { rule: 'A', source: 'test', title: 'Test', road: 0, episode: 0, label: String((entry.episode ?? 0) + 1), ...entry },
     seconds: 0,
     duration: 0,
     complete: false,
@@ -77,4 +77,12 @@ test('a watched mark and a playback record for the same title count once', () =>
     items: { 1: { show: first.show, status: '未收藏', watched: true, favorite: false, at: 2 } },
   })
   assert.deepEqual(result, { shows: 1, episodes: 1, following: 0, favorites: 0, recent: [first] })
+})
+
+test('a reversed backup road neither duplicates the same episode nor hides a different one', () => {
+  const first = watch(8, 10)
+  const backup = watch(8, 11, { road: 1, label: '第 01 集', episode: 2 })
+  const second = watch(8, 12, { road: 2, label: 'EP02', episode: 0 })
+  assert.equal(overview({ ...empty, history: { first, backup } }).episodes, 1)
+  assert.equal(overview({ ...empty, history: { first, second } }).episodes, 2)
 })

@@ -76,7 +76,7 @@ export function Range({
 export function videoLevels(heights: number[]) {
   return [[-1, '自动'] as const, ...heights.map((height, i) => [i, height ? height + 'p' : '线路 ' + (i + 1)] as const)]
 }
-export function SpeedControl({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+export function SpeedControl({ rate, onOpenChange }: { rate: number; onOpenChange: (open: boolean) => void }) {
   const { speed } = usePrefs()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
@@ -89,7 +89,7 @@ export function SpeedControl({ onOpenChange }: { onOpenChange: (open: boolean) =
   return <>
     <button type="button" className="picker quick-speed" ref={trigger} aria-label="倍速"
       aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
-      {speed}×
+      {rate}×
     </button>
     {open && createPortal(
       <div className="picker-list video-menu speed-panel" ref={menu} id={id}
